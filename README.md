@@ -67,16 +67,16 @@ with `status = failed` and its error, and is listed in the manifest.
 
 Run so far: tiny grids only (one level). Nothing is in `results/` yet.
 
-- Hardware encode and decode currently go through NVIDIA's `PyNvVideoCodec`
-  (`--hw-backend pynvvideocodec`, the default). The FFmpeg path in
-  `cil/codec/ffmpeg.py` (NVENC through FFmpeg, software encoders, software decode,
-  libvmaf) is written but has not been executed.
-- Until the FFmpeg path runs: no VMAF, no `sw_to_gpu` backend in E0, no software
-  reference encoders, and H.264 4:4:4 cells fail at decode (NVDEC on the RTX 5060 Ti
-  does not decode H.264 4:4:4).
+- Hardware encode goes through NVIDIA's `PyNvVideoCodec` by default
+  (`--hw-backend pynvvideocodec`); `--hw-backend ffmpeg` uses FFmpeg's NVENC
+  encoders. On a test clip the two produce the same bitrate to within 0.1 %.
+- Decode for metrics uses NVDEC, with FFmpeg software decode where NVDEC cannot
+  (H.264 4:4:4 on the RTX 5060 Ti). The two decoders agree bit-exactly (tested).
 - AV1 4:4:4 is rejected by NVENC and is dropped by the capability probe.
-- VMAF will come from CPU libvmaf (default model), not the CUDA build named in the
-  E1 config.
+- VMAF comes from CPU libvmaf (default model), not the CUDA build named in the E1
+  config. An identical clip scores about 98.98, not 100, on this content.
+- Software reference encoders are implemented (`cil.codec.ffmpeg.encode(...,
+  hardware=False)`) but are not part of the v0.1 grid.
 - E0 runs on `x86_dgpu` only; the ARM platforms, the Nsight Systems trace and the
   NEON and CUDA kernels are recorded as not run.
 

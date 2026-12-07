@@ -92,3 +92,82 @@ def test_nvenc_probe_reports_av1_444_as_unsupported():
     assert nv.probe(spec(codec="hevc", gop_type="b_frames", b_frames=3)) is None
     reason = nv.probe(spec(codec="av1", chroma="yuv444p"))
     assert reason is not None and "YUV444" in reason
+
+
+def _ffmpeg_ready():
+    from cil import tools
+
+    try:
+        tools.run([tools.ffmpeg(), "-hide_banner", "-version"])
+        return True
+    except Exception:
+        return False
+
+
+def _moving_square():
+    rgb = np.full((32, 256, 256, 3), 255, np.uint8)
+    for i in range(32):
+        rgb[i, 80:144, 20 + 4 * i : 84 + 4 * i] = (0, 102, 204)
+    return rgb
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("codec", ["h264", "hevc", "av1"])
+@pytest.mark.parametrize("hardware", [True, False])
+def test_ffmpeg_round_trip_and_vmaf(codec, hardware, tmp_path):
+    if not _ffmpeg_ready():
+        pytest.skip("FFmpeg build not available")
+    rgb = _moving_square()
+    s = spec(codec=codec, bpp=0.2)
+    src = Planes.from_rgb(rgb, "yuv420p")
+    result = ffmpeg.encode(s, src, hardware=hardware)
+    path = tmp_path / f"clip{ffmpeg.EXTENSION[codec]}"
+    path.write_bytes(result.bitstream)
+    out = ffmpeg.decode(path, s)
+    assert len(out) == 32 and 0 < result.actual_bpp(s) < 1.0
+    assert signal.psnr(src.y, out.y) > 35
+    assert ffmpeg.vmaf(src, out, s) > 80
+    # VMAF is not exactly monotonic near its ceiling: an identical clip scores about
+    # 98.98 here, and a near-lossless encode can exceed that by a hair.
+    assert ffmpeg.vmaf(src, src, s) >= ffmpeg.vmaf(src, out, s) - 0.01
+
+
+@pytest.mark.gpu
+def test_vmaf_known_cases():
+    if not _ffmpeg_ready():
+        pytest.skip("FFmpeg build not available")
+    s = spec()
+    src = Planes.from_rgb(_moving_square(), "yuv420p")
+    shifted = Planes(np.roll(src.y, 8, axis=2), src.u, src.v, "yuv420p")
+    rng = np.random.default_rng(0)
+    noise = rng.integers(-40, 41, src.y.shape)
+    noisy = Planes(
+        np.clip(src.y.astype(int) + noise, 0, 255).astype(np.uint8), src.u, src.v, "yuv420p"
+    )
+    identical = ffmpeg.vmaf(src, src, s)
+    assert identical > 95
+    assert ffmpeg.vmaf(src, shifted, s) < identical - 1
+    assert ffmpeg.vmaf(src, noisy, s) < identical - 10
+
+
+@pytest.mark.gpu
+def test_nvdec_and_software_decode_agree_bit_exactly(tmp_path):
+    if not _ffmpeg_ready():
+        pytest.skip("FFmpeg build not available")
+    nv = pytest.importorskip("cil.codec.nvcodec")
+    s = spec(codec="hevc", bpp=0.2)
+    src = Planes.from_rgb(_moving_square(), "yuv420p")
+    path = tmp_path / "clip.hevc"
+    path.write_bytes(nv.encode(s, src).bitstream)
+    a, b = nv.decode(path, s), ffmpeg.decode(path, s)
+    assert all(np.array_equal(x, y) for x, y in [(a.y, b.y), (a.u, b.u), (a.v, b.v)])
+
+
+def test_ffmpeg_probe_and_guards():
+    from cil.codec.spec import CodecError
+
+    with pytest.raises(CodecError):
+        ffmpeg.software_args(spec(codec="av1", chroma="yuv444p"))
+    if _ffmpeg_ready():
+        assert ffmpeg.probe(spec(codec="hevc", chroma="yuv444p")) is None
+        assert ffmpeg.probe(spec(codec="av1", chroma="yuv444p")) is not None

@@ -91,6 +91,9 @@ def hardware_args(spec: EncodeSpec) -> list[str]:
 def software_args(spec: EncodeSpec, preset: str = "medium") -> list[str]:
     """Software reference at preset "medium" (E1 config), same rate and GOP."""
     encoder = config.load_codec(spec.codec)["software"]["encoder"]
+    if encoder == "libsvtav1" and spec.chroma != "yuv420p":
+        # FFmpeg would silently convert the input to 4:2:0 instead of failing.
+        raise CodecError(f"libsvtav1 {spec.key}: only 4:2:0 is supported")
     gop, bf = _gop_args(spec)
     args = ["-c:v", encoder, "-b:v", str(spec.bitrate), "-g", str(gop)]
     if encoder == "libsvtav1":
