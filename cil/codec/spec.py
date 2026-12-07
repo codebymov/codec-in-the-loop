@@ -7,7 +7,6 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from cil import config
-from cil.metrics import colour
 
 
 @dataclass(frozen=True)
@@ -90,10 +89,14 @@ class Planes:
 
     @classmethod
     def from_rgb(cls, rgb: np.ndarray, chroma: str) -> Planes:
-        return cls(*colour.rgb_to_planes(rgb, chroma), chroma)
+        from cil.metrics import accel
+
+        return cls(*accel.rgb_to_planes(rgb, chroma), chroma)
 
     def to_rgb(self, mode: str = "bilinear") -> np.ndarray:
-        return colour.planes_to_rgb(self.y, self.u, self.v, self.chroma, mode)
+        from cil.metrics import accel
+
+        return accel.planes_to_rgb(self.y, self.u, self.v, self.chroma, mode)
 
     def __len__(self) -> int:
         return self.y.shape[0]

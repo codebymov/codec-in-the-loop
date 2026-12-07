@@ -8,7 +8,7 @@ from cil import config
 from cil.codec import ffmpeg as ff
 from cil.codec import probe
 from cil.codec.spec import CodecError, EncodeSpec, Planes
-from cil.metrics import signal
+from cil.metrics import accel
 from cil.runner import common
 from cil.sim import rollout as ro
 
@@ -61,9 +61,7 @@ def measure(
             raise CodecError(f"decoded {len(decoded)} frames, expected {len(src)}")
         row.update(
             decode_backend=decoder,
-            psnr_y=signal.psnr(src.y, decoded.y),
-            psnr_rgb=signal.psnr(rgb, decoded.to_rgb()),
-            ssim=signal.ssim_clip(src.y, decoded.y),
+            **accel.signal_metrics(rgb, src.y, decoded.y, decoded.u, decoded.v, spec.chroma),
         )
     except Exception as exc:
         row["error"] = " ".join(str(exc).split())[:300]

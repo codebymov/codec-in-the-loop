@@ -72,13 +72,20 @@ def classify(rgb: np.ndarray, lut: np.ndarray) -> np.ndarray:
 
 def components(labels: np.ndarray, cls: int) -> tuple[np.ndarray, np.ndarray]:
     """Centroids [M, 2] as (x, y) and areas [M] of the 8-connected components of one class."""
-    comp, n = ndimage.label(labels == cls, structure=_STRUCT8)
-    if n == 0:
+    mask = labels == cls
+    rows = np.flatnonzero(mask.any(axis=1))
+    if rows.size == 0:
         return np.zeros((0, 2)), np.zeros(0, np.int64)
-    index = np.arange(1, n + 1)
-    areas = ndimage.sum_labels(np.ones_like(comp), comp, index).astype(np.int64)
-    com = np.asarray(ndimage.center_of_mass(np.ones_like(comp), comp, index))  # (row, col)
-    return com[:, ::-1].copy(), areas
+    cols = np.flatnonzero(mask.any(axis=0))
+    r0, c0 = rows[0], cols[0]
+    # Label only the bounding box of the class: the masks are small on most frames.
+    comp, n = ndimage.label(mask[r0 : rows[-1] + 1, c0 : cols[-1] + 1], structure=_STRUCT8)
+    flat = comp.ravel()
+    areas = np.bincount(flat, minlength=n + 1)[1:].astype(np.int64)
+    rr, cc = np.divmod(np.arange(flat.size), comp.shape[1])
+    cy = np.bincount(flat, weights=rr, minlength=n + 1)[1:] / areas + r0
+    cx = np.bincount(flat, weights=cc, minlength=n + 1)[1:] / areas + c0
+    return np.stack([cx, cy], axis=1), areas
 
 
 def match_frame(

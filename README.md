@@ -18,19 +18,67 @@ Status: v0.1 in progress. No results are published yet.
 
 ```bash
 uv sync --extra sim --extra gpu
-scripts/fetch_ffmpeg.sh        # pinned static FFmpeg 8.1 with NVENC/NVDEC and libvmaf
+scripts/fetch_ffmpeg.sh        # pinned static FFmpeg 8.1 (checksum verified) into cache/tools/
+scripts/build_native.sh        # C++ NV12 -> RGB kernel
 uv run cil env                 # print the environment manifest
-uv run pytest
+uv run pytest                  # if ROS is sourced: run with PYTHONPATH unset
 ```
 
 FFmpeg 8.1 is required for NVIDIA driver 570 to 609: FFmpeg 9.x builds use
-Video Codec SDK 13.1 headers, which need driver 610 or newer.
+Video Codec SDK 13.1 headers, which need driver 610 or newer. `docker/Dockerfile`
+builds the same environment (not built or tested yet).
 
 ## Running
 
 ```bash
-uv run cil run configs/experiments/e0_decode.yaml --tiny
+uv run cil sim --policies random teacher --rollouts 4      # lossless frames + ground truth
+uv run cil run configs/experiments/e0_decode.yaml --tiny   # 1 level, 1 codec, 2 bitrates
+uv run cil run configs/experiments/e1_rate_quality.yaml --tiny
+uv run cil run configs/experiments/e2_rate_physics.yaml --tiny
+uv run cil report --tiny                                   # BD-rate, E2 analysis, figures
 ```
+
+Tiny runs write under `cache/tiny/`. Without `--tiny` the outputs go to the
+paths in the config (`results/`, `cache/e1/`). A failed cell stays in the CSV
+with `status = failed` and its error, and is listed in the manifest.
+
+## How the measurement is defined
+
+- **Frame rate.** Every level has `dt = 1/60 s` and `frame_skip = 2`; one frame is
+  exported per environment step, so clips are 30 fps.
+- **Resolution.** Kinetix renders a 1024 px screen at 204 px per world unit with its
+  own `downscale` of 4, 2 or 1, giving 256, 512 and 1024 px with identical framing
+  (5.02 world units; stock Kinetix shows 5.00). Outlines are 0, 1 and 2 px.
+- **Episodes.** The terminal state is rendered; the next frame is the level's
+  initial state again (`reset` flag). Velocity and contact never span a reset.
+- **Colour.** All RGB/YUV conversion is done by `cil.metrics.colour` (BT.601 limited
+  range, box-average chroma downsampling, bilinear upsampling), not by FFmpeg.
+  `psnr_y` and `ssim` compare the luma fed to the encoder with the decoded luma;
+  `psnr_rgb` compares lossless RGB with the decoded frames converted back to RGB.
+- **Estimator.** Nearest-colour classification over the 21 colours the renderer
+  produces, mapped to background, neutral, target (green), goal (blue), hazard
+  (red) and decoration (outlines, joints, thrusters; ignored). Entities of the
+  three roles are matched; only those entirely inside the frame are scored.
+  Contact is "target and goal masks within 1 px plus both outlines".
+- **Floor.** `colour_class_error` uses the classification of the lossless frame as
+  reference, so its floor is zero and no ratio to the floor is reported for it.
+
+## Status (v0.1 in progress)
+
+Run so far: tiny grids only (one level). Nothing is in `results/` yet.
+
+- Hardware encode and decode currently go through NVIDIA's `PyNvVideoCodec`
+  (`--hw-backend pynvvideocodec`, the default). The FFmpeg path in
+  `cil/codec/ffmpeg.py` (NVENC through FFmpeg, software encoders, software decode,
+  libvmaf) is written but has not been executed.
+- Until the FFmpeg path runs: no VMAF, no `sw_to_gpu` backend in E0, no software
+  reference encoders, and H.264 4:4:4 cells fail at decode (NVDEC on the RTX 5060 Ti
+  does not decode H.264 4:4:4).
+- AV1 4:4:4 is rejected by NVENC and is dropped by the capability probe.
+- VMAF will come from CPU libvmaf (default model), not the CUDA build named in the
+  E1 config.
+- E0 runs on `x86_dgpu` only; the ARM platforms, the Nsight Systems trace and the
+  NEON and CUDA kernels are recorded as not run.
 
 ## Licence
 

@@ -6,11 +6,20 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 
 
-def mse(a: np.ndarray, b: np.ndarray) -> float:
+def _on_gpu(a) -> bool:
+    return type(a).__module__.split(".")[0] == "cupy"
+
+
+def squared_error_sum(a, b) -> float:
+    """Sum of squared differences (NumPy or CuPy input); lets callers pool MSE over chunks."""
     if a.shape != b.shape:
         raise ValueError(f"shape mismatch: {a.shape} vs {b.shape}")
     d = a.astype(np.float64) - b.astype(np.float64)
-    return float(np.mean(d * d))
+    return float((d * d).sum())
+
+
+def mse(a, b) -> float:
+    return squared_error_sum(a, b) / a.size
 
 
 def psnr_from_mse(m: float, peak: float = 255.0) -> float:
@@ -33,8 +42,13 @@ def ssim(a: np.ndarray, b: np.ndarray, peak: float = 255.0) -> float:
     x, y = a.astype(np.float64), b.astype(np.float64)
     c1, c2 = (0.01 * peak) ** 2, (0.03 * peak) ** 2
 
+    if _on_gpu(a):
+        from cupyx.scipy.ndimage import gaussian_filter as gauss
+    else:
+        gauss = gaussian_filter
+
     def blur(z):
-        return gaussian_filter(z, sigma=1.5, truncate=3.5, mode="reflect")  # radius 5
+        return gauss(z, sigma=1.5, truncate=3.5, mode="reflect")  # radius 5
 
     mx, my = blur(x), blur(y)
     vx = blur(x * x) - mx * mx
