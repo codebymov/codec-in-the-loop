@@ -91,6 +91,47 @@ def _cmd_run(args: argparse.Namespace) -> int:
     raise SystemExit(f"no runner for experiment {cfg['id']!r}")
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from cil import config
+    from cil.report import analysis, figures
+    from cil.runner import common
+    from cil.tools import REPO_ROOT
+
+    base = (
+        Path(args.out_dir)
+        if args.out_dir
+        else (REPO_ROOT / "cache" / "tiny" if args.tiny else REPO_ROOT)
+    )
+    e1_cfg = config.load(REPO_ROOT / "configs/experiments/e1_rate_quality.yaml")
+    e2_cfg = config.load(REPO_ROOT / "configs/experiments/e2_rate_physics.yaml")
+    boot = e2_cfg["analysis"]["bootstrap"]
+    bootstrap = {"resamples": boot["resamples"], "confidence": boot["confidence"]}
+    note = "tiny grid, not a result" if args.tiny else ""
+    e1_csv = base / e1_cfg["output"]["csv"]
+    if not e1_csv.exists():
+        raise SystemExit(f"{e1_csv} not found: run E1 first")
+    e1_rows = common.read_csv(e1_csv)
+    table = analysis.bd_rate_table(e1_rows, e1_cfg["measure"]["summaries"]["bd_rate"], bootstrap)
+    bd_csv = common.write_csv(e1_csv.with_name("e1_bd_rate.csv"), table)
+    print(f"wrote {bd_csv} ({len(table)} comparisons)")
+    e2_csv = base / e2_cfg["output"]["csv"]
+    if not e2_csv.exists():
+        print(f"{e2_csv} not found: E2 summaries and figures skipped")
+        return 0
+    e2_rows = common.read_csv(e2_csv)
+    summary = analysis.e2_analysis(e1_rows, e2_rows, e2_cfg)
+    out = e2_csv.with_name("e2_analysis.json")
+    out.write_text(json.dumps(summary, indent=2) + "\n")
+    joined, _ = analysis.join(e1_rows, e2_rows)
+    fig_a, fig_b = (base / f for f in e2_cfg["output"]["figures"])
+    figures.vmaf_vs_physics(joined, fig_a, note)
+    figures.chroma_colour_error(joined, fig_b, bootstrap, note)
+    print(f"wrote {out}, {fig_a} and {fig_b}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cil", description="codec-in-the-loop benchmark")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -125,6 +166,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_run.add_argument("--out-dir", help="rebase the config's output paths under this directory")
     p_run.set_defaults(func=_cmd_run)
+
+    p_rep = sub.add_parser("report", help="BD-rate table, E2 analysis and figures from the CSVs")
+    p_rep.add_argument("--tiny", action="store_true", help="read and write under cache/tiny/")
+    p_rep.add_argument("--out-dir", help="directory the experiment outputs were rebased under")
+    p_rep.set_defaults(func=_cmd_report)
 
     args = parser.parse_args(argv)
     return args.func(args)

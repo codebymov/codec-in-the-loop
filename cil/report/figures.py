@@ -1,0 +1,151 @@
+"""The two E2 figures. They plot rows of the result CSVs and nothing else."""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+from cil.report import analysis  # noqa: E402
+
+# Categorical slots 1 and 2 of the validated default palette, each with its own marker.
+SERIES = [("#257de0", "o"), ("#f47230", "s")]
+INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+
+
+def _style(ax, xlabel: str, ylabel: str, title: str) -> None:
+    ax.set_xlabel(xlabel, color=INK2)
+    ax.set_ylabel(ylabel, color=INK2)
+    ax.set_title(title, color=INK, loc="left", fontsize=10)
+    ax.grid(True, color=GRID, linewidth=0.6)
+    ax.set_axisbelow(True)
+    ax.tick_params(which="both", colors=INK2, labelsize=8)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(AXIS)
+
+
+def _empty(ax, message: str) -> None:
+    ax.text(
+        0.5, 0.5, message, transform=ax.transAxes, ha="center", va="center", color=INK2, fontsize=9
+    )
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def vmaf_vs_physics(joined: list[dict], path: Path, note: str = "") -> Path:
+    """Position error against VMAF and against PSNR-Y, one point per cell and clip."""
+    resolutions = sorted({r["width"] for r in joined})
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), sharey=True)
+    for ax, (metric, label) in zip(
+        axes, [("vmaf", "VMAF"), ("psnr_y", "PSNR-Y (dB)")], strict=True
+    ):
+        _style(ax, label, "position error / frame width", f"Position error against {label}")
+        drawn = 0
+        for (colour, marker), res in zip(SERIES, resolutions, strict=False):
+            pts = [
+                (r[metric], r["position_error_rel"])
+                for r in joined
+                if r["width"] == res
+                and math.isfinite(r[metric])
+                and math.isfinite(r["position_error_rel"])
+                and r["position_error_rel"] > 0
+            ]
+            if pts:
+                x, y = zip(*pts, strict=True)
+                ax.scatter(
+                    x,
+                    y,
+                    s=22,
+                    c=colour,
+                    marker=marker,
+                    edgecolors="white",
+                    linewidths=0.6,
+                    label=f"{res} px (n = {len(pts)})",
+                )
+                drawn += len(pts)
+        if drawn:
+            ax.set_yscale("log")
+            ax.legend(frameon=False, fontsize=8, labelcolor=INK2)
+        else:
+            _empty(ax, f"no {label} values in this run")
+    fig.suptitle(
+        "E2: signal quality against physical fidelity" + (f" ({note})" if note else ""),
+        color=INK,
+        fontsize=11,
+        x=0.01,
+        ha="left",
+    )
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def chroma_colour_error(joined: list[dict], path: Path, bootstrap: dict, note: str = "") -> Path:
+    """Colour-class error against target bpp for 4:2:0 and 4:4:4, one panel per resolution."""
+    resolutions = sorted({r["width"] for r in joined}) or [0]
+    fig, axes = plt.subplots(
+        1, len(resolutions), figsize=(5 * len(resolutions), 4.2), sharey=True, squeeze=False
+    )
+    for ax, res in zip(axes[0], resolutions, strict=True):
+        _style(
+            ax, "target bits per pixel", "colour-class error (share of entity pixels)", f"{res} px"
+        )
+        drawn = False
+        for (colour, marker), chroma in zip(SERIES, ["yuv420p", "yuv444p"], strict=True):
+            per_bpp: dict[float, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+            for r in joined:
+                if r["width"] == res and r["chroma"] == chroma:
+                    per_bpp[r["bpp"]][r["clip_id"]].append(r["colour_class_error"])
+            xs, means, lo, hi = [], [], [], []
+            for bpp in sorted(per_bpp):
+                ci = analysis.bootstrap_ci(
+                    [float(np.mean(v)) for v in per_bpp[bpp].values()], **bootstrap
+                )
+                if ci["mean"] is None:
+                    continue
+                xs.append(bpp)
+                means.append(ci["mean"])
+                lo.append(ci["mean"] - (ci["lo"] if ci["lo"] is not None else ci["mean"]))
+                hi.append((ci["hi"] if ci["hi"] is not None else ci["mean"]) - ci["mean"])
+            if xs:
+                n = max(len(v) for v in per_bpp.values())
+                ax.errorbar(
+                    xs,
+                    means,
+                    yerr=[lo, hi],
+                    color=colour,
+                    marker=marker,
+                    markersize=6,
+                    linewidth=2,
+                    capsize=3,
+                    label=f"{chroma[3:6]} (clips = {n})",
+                )
+                drawn = True
+        if drawn:
+            ax.set_xscale("log")
+            ax.legend(frameon=False, fontsize=8, labelcolor=INK2)
+        else:
+            _empty(ax, "no rows at this resolution")
+    fig.suptitle(
+        "E2: chroma subsampling and colour-coded roles, mean with 95 % bootstrap interval"
+        + (f" ({note})" if note else ""),
+        color=INK,
+        fontsize=11,
+        x=0.01,
+        ha="left",
+    )
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path

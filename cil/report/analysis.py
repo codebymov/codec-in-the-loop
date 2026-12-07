@@ -1,0 +1,287 @@
+"""Summaries of the E1 and E2 CSVs.
+
+Conventions from HYPOTHESES.md: 95 % bootstrap confidence intervals over clips
+(1000 resamples); two quantities "differ" when their intervals do not overlap;
+physics metrics are reported relative to the same estimator on uncompressed
+frames. Anything that cannot be computed is reported as ``None`` with a reason.
+This module reports numbers; it does not set hypothesis statuses.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter, defaultdict
+
+import numpy as np
+from scipy.stats import spearmanr
+
+from cil.metrics import bdrate
+
+PHYSICS = [
+    "position_error_px",
+    "position_error_rel",
+    "velocity_error_rel",
+    "contact_timing_error_frames",
+    "colour_class_error",
+    "entity_miss_rate",
+]
+
+
+def num(value) -> float:
+    """CSV field -> float; empty or missing is NaN."""
+    if value is None or value == "":
+        return float("nan")
+    return float(value)
+
+
+def bootstrap_ci(values, resamples: int = 1000, confidence: float = 0.95, seed: int = 0) -> dict:
+    """Mean and percentile-bootstrap interval of per-clip values (NaN dropped)."""
+    v = np.asarray([x for x in values if not math.isnan(x)], float)
+    if v.size == 0:
+        return {"n": 0, "mean": None, "lo": None, "hi": None}
+    if v.size == 1:
+        return {"n": 1, "mean": float(v[0]), "lo": None, "hi": None}
+    rng = np.random.default_rng(seed)
+    means = v[rng.integers(0, v.size, (resamples, v.size))].mean(axis=1)
+    a = (1 - confidence) / 2
+    return {
+        "n": int(v.size),
+        "mean": float(v.mean()),
+        "lo": float(np.quantile(means, a)),
+        "hi": float(np.quantile(means, 1 - a)),
+    }
+
+
+def intervals_differ(a: dict, b: dict) -> bool | None:
+    if None in (a["lo"], a["hi"], b["lo"], b["hi"]):
+        return None
+    return a["hi"] < b["lo"] or b["hi"] < a["lo"]
+
+
+# ---------------------------------------------------------------- E1: BD-rate
+
+_GROUP = ["preset", "tune", "rate_control", "chroma", "width"]
+
+
+def _curves(rows: list[dict], metric: str, role_key, group_keys: list[str]) -> dict:
+    """{group: {clip: {role: [(rate, quality), ...]}}} from ok rows."""
+    out: dict = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    for r in rows:
+        if r["status"] != "ok":
+            continue
+        role = role_key(r)
+        if role is None:
+            continue
+        group = tuple((k, r[k]) for k in group_keys)
+        out[group][r["clip_id"]][role].append((num(r["actual_bpp"]), num(r[metric])))
+    return out
+
+
+def _bd_summary(curves: dict, anchor: str, test: str, label: dict, bootstrap: dict) -> list[dict]:
+    summary = []
+    for group, clips in sorted(curves.items()):
+        values, reasons = [], Counter()
+        for roles in clips.values():
+            if anchor not in roles or test not in roles:
+                reasons["anchor or test curve missing"] += 1
+                continue
+            try:
+                ra, qa = zip(*roles[anchor], strict=True)
+                rt, qt = zip(*roles[test], strict=True)
+                values.append(bdrate.bd_rate(ra, qa, rt, qt))
+            except bdrate.BDRateError as exc:
+                reasons[str(exc)] += 1
+        ci = bootstrap_ci(values, **bootstrap)
+        summary.append(
+            {
+                **label,
+                **dict(group),
+                "anchor": anchor,
+                "test": test,
+                "clips": len(clips),
+                "clips_defined": ci["n"],
+                "bd_rate_percent_mean": ci["mean"],
+                "ci_lo": ci["lo"],
+                "ci_hi": ci["hi"],
+                "undefined": "; ".join(f"{n} x {why}" for why, n in reasons.items()),
+            }
+        )
+    return summary
+
+
+def bd_rate_table(
+    rows: list[dict], summaries: list[dict], bootstrap: dict | None = None
+) -> list[dict]:
+    """One row per comparison and matched configuration, BD-rate averaged over clips."""
+    bootstrap = bootstrap or {}
+    table = []
+    for s in summaries:
+        metric = s["metric"]
+        if s.get("per_codec"):  # GOP comparison within each codec
+            curves = _curves(rows, metric, lambda r: r["gop_type"], ["codec", *_GROUP])
+        else:  # codec comparison at equal GOP
+            curves = _curves(rows, metric, lambda r: r["codec"], ["gop_type", "b_frames", *_GROUP])
+        table += _bd_summary(
+            curves,
+            s["anchor"],
+            s["test"],
+            {"comparison": f"{s['test']}_vs_{s['anchor']}", "metric": metric},
+            bootstrap,
+        )
+    return table
+
+
+# ---------------------------------------------------------------- E2
+
+
+def join(e1_rows: list[dict], e2_rows: list[dict]) -> tuple[list[dict], dict]:
+    """E2 rows with E1 signal metrics and floor ratios attached; and the floor rows."""
+    signal = {(r["cell"], r["clip_id"]): r for r in e1_rows if r["status"] == "ok"}
+    floor = {
+        (r["clip_id"], int(r["width"])): r
+        for r in e2_rows
+        if r["codec"] == "lossless" and r["status"] == "ok"
+    }
+    joined = []
+    for r in e2_rows:
+        if r["codec"] == "lossless" or r["status"] != "ok":
+            continue
+        row = dict(r)
+        s = signal.get((r["cell"], r["clip_id"]), {})
+        for k in ["psnr_y", "psnr_rgb", "ssim", "vmaf"]:
+            row[k] = num(s.get(k))
+        f = floor.get((r["clip_id"], int(r["width"])))
+        for k in PHYSICS:
+            row[k] = num(r.get(k))
+            base = num(f.get(k)) if f else float("nan")
+            # A ratio to a zero or missing floor is undefined, not infinite.
+            row[f"{k}_ratio"] = row[k] / base if base > 0 else float("nan")
+        row["bpp"], row["width"] = float(r["bpp"]), int(r["width"])
+        joined.append(row)
+    return joined, floor
+
+
+def correlations(joined: list[dict], pairs: list[list[str]]) -> list[dict]:
+    out = []
+    for a, b in pairs:
+        xy = [(r[a], r[b]) for r in joined if math.isfinite(r[a]) and math.isfinite(r[b])]
+        entry = {"x": a, "y": b, "n": len(xy), "spearman": None, "reason": None}
+        if len(xy) < 3:
+            entry["reason"] = "fewer than 3 rows with both values"
+        elif len({x for x, _ in xy}) < 2 or len({y for _, y in xy}) < 2:
+            entry["reason"] = "one of the variables is constant"
+        else:
+            entry["spearman"] = float(spearmanr(*zip(*xy, strict=True)).statistic)
+        out.append(entry)
+    return out
+
+
+def _cell_means(joined: list[dict], keys: list[str]) -> dict[str, dict]:
+    cells: dict[str, dict] = {}
+    for r in joined:
+        c = cells.setdefault(r["cell"], {"width": r["width"], "rows": []})
+        c["rows"].append(r)
+    for c in cells.values():
+        for k in keys:
+            v = [r[k] for r in c["rows"] if math.isfinite(r[k])]
+            c[k] = float(np.mean(v)) if v else float("nan")
+    return cells
+
+
+def mismatch_cells(joined: list[dict], spec: dict, resolution: int = 256) -> dict:
+    """H3: share of cells with VMAF at or above the bar while a physics metric is broken."""
+    keys = ["vmaf"] + [c["metric"] for c in spec["any_of"]]
+    cells = {k: c for k, c in _cell_means(joined, keys).items() if c["width"] == resolution}
+    with_vmaf = {k: c for k, c in cells.items() if math.isfinite(c["vmaf"])}
+    hits = sorted(
+        k
+        for k, c in with_vmaf.items()
+        if c["vmaf"] >= spec["vmaf_min"]
+        and any(c[t["metric"]] > t["above"] for t in spec["any_of"])
+    )
+    return {
+        "resolution": resolution,
+        "cells": len(cells),
+        "cells_with_vmaf": len(with_vmaf),
+        "mismatch_cells": hits,
+        "share": len(hits) / len(with_vmaf) if with_vmaf else None,
+        "reason": None if with_vmaf else "no VMAF values in this run",
+    }
+
+
+def chroma_contrast(joined: list[dict], spec: dict, bootstrap: dict) -> list[dict]:
+    """H4: colour-class error of two chroma formats at each resolution and bpp."""
+    metric, (a, b) = spec["metric"], spec["compare"]
+    out = []
+    for res in spec["at_resolution"]:
+        for bpp in sorted({r["bpp"] for r in joined if r["width"] == res}):
+            per_clip = {c: defaultdict(list) for c in (a, b)}
+            for r in joined:
+                if r["width"] == res and r["bpp"] == bpp and r["chroma"] in per_clip:
+                    per_clip[r["chroma"]][r["clip_id"]].append(r[metric])
+            ci = {
+                c: bootstrap_ci([float(np.mean(v)) for v in per_clip[c].values()], **bootstrap)
+                for c in (a, b)
+            }
+            out.append(
+                {
+                    "resolution": res,
+                    "bpp": bpp,
+                    a: ci[a],
+                    b: ci[b],
+                    "differ": intervals_differ(ci[a], ci[b]),
+                }
+            )
+    return out
+
+
+def degradation_order(joined: list[dict], spec: dict, threshold: float) -> list[dict]:
+    """H5: the highest bpp grid step at which each metric reaches ``threshold`` x its floor."""
+    series: dict[tuple, dict[float, dict[str, list]]] = defaultdict(
+        lambda: defaultdict(lambda: defaultdict(list))
+    )
+    for r in joined:
+        key = (r["codec"], r["gop_type"], r["chroma"], r["width"])
+        for m in spec["metrics"]:
+            series[key][r["bpp"]][m].append(r[f"{m}_ratio"])
+    out = []
+    for key, by_bpp in sorted(series.items()):
+        steps = sorted(by_bpp, reverse=True)
+        entry = dict(zip(["codec", "gop_type", "chroma", "resolution"], key, strict=True))
+        entry["bpp_steps"] = steps
+        for m in spec["metrics"]:
+            ratios = []
+            for bpp in steps:
+                v = [x for x in by_bpp[bpp][m] if math.isfinite(x)]
+                ratios.append(float(np.mean(v)) if v else None)
+            crossed = [i for i, x in enumerate(ratios) if x is not None and x >= threshold]
+            entry[m] = {
+                "ratio_to_floor": ratios,
+                "first_degraded_step": crossed[0] if crossed else None,
+                "first_degraded_bpp": steps[crossed[0]] if crossed else None,
+            }
+        out.append(entry)
+    return out
+
+
+def e2_analysis(e1_rows: list[dict], e2_rows: list[dict], cfg: dict) -> dict:
+    a = cfg["analysis"]
+    bootstrap = {
+        "resamples": a["bootstrap"]["resamples"],
+        "confidence": a["bootstrap"]["confidence"],
+    }
+    joined, floor = join(e1_rows, e2_rows)
+    return {
+        "rows": len(joined),
+        "floor_rows": len(floor),
+        "clips": len({r["clip_id"] for r in joined}),
+        "floor": {
+            k: bootstrap_ci([num(f.get(k)) for f in floor.values()], **bootstrap) for k in PHYSICS
+        },
+        "correlations": correlations(joined, a["correlations"]["pairs"]),
+        "mismatch_cells": mismatch_cells(joined, a["mismatch_cells"]),
+        "chroma_contrast": chroma_contrast(joined, a["chroma_contrast"], bootstrap),
+        "degradation_order": degradation_order(
+            joined, a["degradation_order"], cfg["measure"]["thresholds"]["degraded_at"]
+        ),
+    }
