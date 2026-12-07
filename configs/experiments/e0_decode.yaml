@@ -6,7 +6,7 @@ content:
   levels: configs/levels/hand_designed_74.txt
   rollouts_per_level: 2
   frames_per_rollout: 256
-  fps: 30                      # confirm against the Kinetix step size before the first run
+  fps: 30                      # confirmed: dt 1/60 s x frame_skip 2 on all 74 levels (tests/test_sim.py)
   policy: random               # no agent needed for E0
 
 source_encode:                 # one fixed encode so only the decode path varies
