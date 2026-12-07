@@ -1,0 +1,65 @@
+# E2: rate against physical fidelity. Tests H3, H4, H5.
+# Reuses the E1 bitstreams, so run E1 with the same grid first.
+id: e2_rate_physics
+hypotheses: [H3, H4, H5]
+
+input:
+  bitstreams: cache/e1/
+  grid: grid_v01               # must match the grid E1 was run with
+  ground_truth: simulator_state  # per-frame positions, velocities, contacts, roles
+
+estimator:
+  # Deterministic and training-free, so errors come from the codec, not from a model.
+  type: colour_segmentation
+  steps:
+    - convert decoded frame to RGB
+    - classify each pixel to the nearest role colour (goal, target, hazard, neutral, background)
+    - connected components per role
+    - centroid and area per component
+    - match components to simulator entities (Hungarian assignment on centroid distance)
+  velocity: central_difference
+  contact: role_masks_touch    # first frame where goal and target masks are adjacent
+  level_filter: separable_only # skip levels where same-role entities overlap at t = 0
+
+measure:
+  metrics:
+    - position_error_px        # mean centroid distance to ground truth
+    - position_error_rel       # divided by frame width
+    - velocity_error_rel
+    - contact_timing_error_frames
+    - colour_class_error       # share of entity pixels assigned to the wrong role
+    - entity_miss_rate         # entities with no matched component
+  floor: uncompressed          # same estimator on lossless frames; report ratios to this
+  thresholds:
+    degraded_at: 2.0           # metric counts as degraded at 2x its floor
+
+analysis:
+  correlations:                # H3
+    method: spearman
+    pairs:
+      - [vmaf, position_error_rel]
+      - [psnr_y, position_error_rel]
+      - [ssim, position_error_rel]
+  mismatch_cells:              # H3: "VMAF fine, physics broken"
+    vmaf_min: 80
+    any_of:
+      - {metric: colour_class_error, above: 0.01}
+      - {metric: contact_timing_error_frames, above: 1.0}
+  chroma_contrast:             # H4
+    compare: [yuv420p, yuv444p]
+    at_resolution: [256, 1024]
+    metric: colour_class_error
+  degradation_order:           # H5
+    metrics: [position_error_rel, velocity_error_rel]
+    axis: bpp
+  bootstrap:
+    resamples: 1000
+    unit: clip
+    confidence: 0.95
+
+output:
+  csv: results/e2_rate_physics.csv
+  figures:
+    - results/fig_vmaf_vs_physics.png
+    - results/fig_chroma_colour_error.png
+  manifest: results/e2_rate_physics.manifest.json

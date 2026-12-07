@@ -1,0 +1,11 @@
+# H.264 / AVC. Option names follow FFmpeg's h264_nvenc and libx264.
+name: h264
+hardware:
+  encoder: h264_nvenc
+  decoder: h264_cuvid
+software:
+  encoder: libx264
+  decoder: h264
+chroma_supported: [yuv420p, yuv422p, yuv444p]   # 4:2:2 needs Blackwell; probe at runtime
+bit_depth: 8
+max_b_frames: 4

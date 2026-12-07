@@ -1,0 +1,60 @@
+# E1: rate against signal quality. Tests H2 and supplies the grid for H3.
+id: e1_rate_quality
+hypotheses: [H2, H3]
+
+content:
+  levels: configs/levels/hand_designed_74.txt
+  rollouts_per_level: 4
+  frames_per_rollout: 256
+  fps: 30
+  policy: [random, teacher]    # teacher = public entity checkpoint; gives purposeful motion
+  reference: lossless_rgb      # frames straight from the renderer
+
+encoder: hardware              # NVENC; software encoders run as a reference at preset "medium"
+rate_control: vbr
+rate_unit: bpp                 # bitrate = bpp * width * height * fps
+
+grid_v01:                      # first release, 144 cells before capability probing
+  codec: [h264, hevc, av1]
+  preset: [p4]
+  tune: [hq]
+  bpp: [0.01, 0.02, 0.05, 0.10, 0.20, 0.40]
+  gop:
+    - {type: ippp, length: 60}
+    - {type: b_frames, length: 60, b: 3}
+  chroma: [yuv420p, yuv444p]
+  resolution: [256, 1024]
+
+grid_full:                     # 1458 cells before capability probing
+  codec: [h264, hevc, av1]
+  preset: [p1, p4, p7]
+  tune: [hq]                   # ll and uhq are covered in E3 and as a separate sweep
+  bpp: [0.01, 0.02, 0.05, 0.10, 0.20, 0.40]
+  gop:
+    - {type: intra_only}
+    - {type: ippp, length: 60}
+    - {type: b_frames, length: 60, b: 3}
+  chroma: [yuv420p, yuv422p, yuv444p]
+  resolution: [256, 512, 1024]
+
+capability_probe: true         # drop cells the encoder rejects and log them in the manifest
+
+measure:
+  metrics:
+    - actual_bpp               # measured from the bitstream, not the target
+    - psnr_y
+    - psnr_rgb                 # computed after conversion back to RGB, so chroma loss counts
+    - ssim
+    - vmaf                     # libvmaf CUDA build, default model
+    - encode_fps
+    - encode_latency_ms_p50
+  summaries:
+    bd_rate:
+      - {anchor: hevc, test: av1, metric: psnr_y}
+      - {anchor: hevc, test: h264, metric: psnr_y}
+      - {anchor: ippp, test: b_frames, metric: psnr_y, per_codec: true}
+
+output:
+  csv: results/e1_rate_quality.csv
+  bitstreams: cache/e1/        # kept on disk and reused by E2, not committed
+  manifest: results/e1_rate_quality.manifest.json

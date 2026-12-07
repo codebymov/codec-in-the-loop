@@ -1,0 +1,11 @@
+# H.265 / HEVC. Option names follow FFmpeg's hevc_nvenc and libx265.
+name: hevc
+hardware:
+  encoder: hevc_nvenc
+  decoder: hevc_cuvid
+software:
+  encoder: libx265
+  decoder: hevc
+chroma_supported: [yuv420p, yuv422p, yuv444p]   # 4:2:2 needs Blackwell; probe at runtime
+bit_depth: 8
+max_b_frames: 5

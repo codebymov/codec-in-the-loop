@@ -1,0 +1,56 @@
+# E0: decode-to-tensor throughput. Tests H0, H1, X1, X2.
+id: e0_decode
+hypotheses: [H0, H1, X1, X2]
+
+content:
+  levels: configs/levels/hand_designed_74.txt
+  rollouts_per_level: 2
+  frames_per_rollout: 256
+  fps: 30                      # confirm against the Kinetix step size before the first run
+  policy: random               # no agent needed for E0
+
+source_encode:                 # one fixed encode so only the decode path varies
+  preset: p4
+  tune: hq
+  rate_control: vbr
+  bpp: 0.10
+  gop: {type: ippp, length: 60}
+  chroma: yuv420p
+
+grid:
+  codec: [h264, hevc, av1]
+  backend:
+    - sw_to_gpu                # software decode on CPU, upload to GPU tensor
+    - nvdec_roundtrip          # NVDEC, download to host, upload again (hybrid path)
+    - nvdec_zero_copy          # NVDEC surface to GPU tensor, no host copy
+  resolution: [256, 512, 1024]
+  streams: [1, 4, 12]
+# 3 * 3 * 3 * 3 = 81 cells
+
+platform:                      # X1; run whichever are available
+  - {name: x86_dgpu, host: workstation, gpu: rtx5060ti}
+  - {name: arm64_cpu, host: cloud_arm, gpu: none, backends: [sw_to_gpu], tensor_device: cpu}
+  - {name: arm_soc, host: tbd, gpu: unified, optional: true}
+
+measure:
+  warmup_frames: 64
+  repeats: 5
+  metrics:
+    - frames_per_second
+    - latency_ms_p50
+    - latency_ms_p99
+    - copy_share               # fraction of wall time in host<->device copies
+    - gpu_utilisation
+    - decoder_utilisation
+    - power_watts              # nvidia-smi on desktop, tegrastats on Jetson
+    - frames_per_joule
+  profile:
+    nsight_systems: true       # one trace per backend at 1024 px, 4 streams
+    cells: [{resolution: 1024, streams: 4}]
+
+kernels:                       # X2
+  nv12_to_rgb: [scalar, avx2, neon, cuda]
+
+output:
+  csv: results/e0_decode.csv
+  manifest: results/e0_decode.manifest.json   # driver, SDK, FFmpeg versions, git commit

@@ -1,0 +1,14 @@
+# AV1. Option names follow FFmpeg's av1_nvenc and libsvtav1.
+name: av1
+hardware:
+  encoder: av1_nvenc
+  decoder: av1_cuvid
+software:
+  encoder: libsvtav1
+  decoder: libdav1d
+# The GPU support matrix lists AV1 hardware encode as 4:2:0 only.
+# Other formats are probed at runtime and the cell is dropped if unsupported.
+chroma_supported: [yuv420p]
+chroma_probe: [yuv422p, yuv444p]
+bit_depth: 8
+max_b_frames: 7        # hierarchical reference mode (SDK 13.1) allows more; test separately
