@@ -21,8 +21,12 @@ from cil.codec.spec import CodecError, EncodeResult, EncodeSpec, Planes
 BACKEND = "pynvvideocodec"
 EXTENSION = {"h264": ".h264", "hevc": ".hevc", "av1": ".obu"}
 _PRESET = {f"p{i}": f"P{i}" for i in range(1, 8)}
-_TUNE = {"hq": "high_quality", "ll": "low_latency", "ull": "ultra_low_latency",
-         "lossless": "lossless"}
+_TUNE = {
+    "hq": "high_quality",
+    "ll": "low_latency",
+    "ull": "ultra_low_latency",
+    "lossless": "lossless",
+}
 _INPUT_FORMAT = {"yuv420p": "NV12", "yuv444p": "YUV444"}
 
 
@@ -56,9 +60,15 @@ def _encoder_args(spec: EncodeSpec) -> tuple[str, dict]:
     else:
         raise CodecError(f"unknown GOP type {spec.gop_type}")
     kwargs = {
-        "codec": spec.codec, "preset": _PRESET[spec.preset], "tuning_info": _TUNE[spec.tune],
-        "rc": spec.rate_control, "bitrate": spec.bitrate, "fps": round(spec.fps),
-        "gop": gop, "idrperiod": gop, "bf": bf,
+        "codec": spec.codec,
+        "preset": _PRESET[spec.preset],
+        "tuning_info": _TUNE[spec.tune],
+        "rc": spec.rate_control,
+        "bitrate": spec.bitrate,
+        "fps": round(spec.fps),
+        "gop": gop,
+        "idrperiod": gop,
+        "bf": bf,
     }
     return _INPUT_FORMAT[spec.chroma], kwargs
 
@@ -100,9 +110,16 @@ def encode(spec: EncodeSpec, planes: Planes) -> EncodeResult:
         raise CodecError(f"NVENC {spec.key}: {_msg(exc)}") from exc
     if len(types) != len(frames):
         raise CodecError(f"NVENC {spec.key}: {len(types)} packets for {len(frames)} frames")
-    return EncodeResult(bitstream=b"".join(chunks), n_frames=len(frames), n_packets=len(types),
-                        picture_types=types, seconds=seconds, latencies_ms=latencies,
-                        backend=BACKEND, encoder=f"{spec.codec}_nvenc")
+    return EncodeResult(
+        bitstream=b"".join(chunks),
+        n_frames=len(frames),
+        n_packets=len(types),
+        picture_types=types,
+        seconds=seconds,
+        latencies_ms=latencies,
+        backend=BACKEND,
+        encoder=f"{spec.codec}_nvenc",
+    )
 
 
 def probe(spec: EncodeSpec) -> str | None:
@@ -146,5 +163,5 @@ def decode(path: str | Path, spec: EncodeSpec) -> Planes:
     if spec.chroma == "yuv444p":
         if a.shape[1:] != (h * 3, w):
             raise CodecError(f"NVDEC {Path(path).name}: unexpected frame layout {a.shape}")
-        return Planes(a[:, :h], a[:, h:2 * h], a[:, 2 * h:], "yuv444p")
+        return Planes(a[:, :h], a[:, h : 2 * h], a[:, 2 * h :], "yuv444p")
     raise CodecError(f"decode of {spec.chroma} is not implemented for the NVDEC path")

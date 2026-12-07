@@ -1,0 +1,127 @@
+"""E2: rate against physical fidelity. Reuses the E1 bitstreams."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from cil import config
+from cil.codec.spec import CodecError, EncodeSpec
+from cil.metrics import palette
+from cil.metrics import physics as ph
+from cil.runner import common
+from cil.sim import rollout as ro
+from cil.sim import truth as tr
+from cil.tools import REPO_ROOT
+
+E1_CONFIG = REPO_ROOT / "configs" / "experiments" / "e1_rate_quality.yaml"
+
+
+def _estimate(labels, ref_labels, gt, resolution: int) -> dict:
+    est = ph.estimate_clip(labels, gt, tr.contact_gap_px(resolution))
+    return ph.clip_metrics(est, gt, labels, ref_labels, resolution)
+
+
+def run(ctx: common.RunContext) -> int:
+    grid_name = ctx.cfg["input"]["grid"]
+    e1_cfg = config.load(E1_CONFIG)
+    e1_csv = ctx.path(e1_cfg["output"]["csv"])
+    if not e1_csv.exists():
+        raise SystemExit(f"{e1_csv} not found: run E1 with the same grid first")
+    e1_rows = [r for r in common.read_csv(e1_csv) if r["status"] == "ok"]
+    bitstream_dir = ctx.path(ctx.cfg["input"]["bitstreams"])
+    lut = palette.kinetix_lut()
+    rows, skipped_levels = [], []
+    by_clip: dict[str, list[dict]] = {}
+    for r in e1_rows:
+        by_clip.setdefault(r["clip_id"], []).append(r)
+
+    for i, (clip_id, clip_rows) in enumerate(by_clip.items()):
+        clip_dir = ctx.sim_root / clip_id
+        meta, truth = ro.load_meta(clip_dir), ro.load_truth(clip_dir)
+        base = {
+            "experiment": ctx.cfg["id"],
+            "clip_id": clip_id,
+            "level": meta["level"],
+            "policy": meta["policy"],
+            "rollout": meta["rollout"],
+        }
+        reference: dict[int, tuple] = {}
+        for res in sorted({int(r["width"]) for r in clip_rows}):
+            gt = tr.ground_truth(truth, meta, res)
+            ref_labels = ph.classify(ro.load_frames(clip_dir, res), lut)
+            reference[res] = (gt, ref_labels)
+        # Level filter, decided on lossless frames at the largest resolution in the grid.
+        gt_top, labels_top = reference[max(reference)]
+        if ctx.cfg["estimator"]["level_filter"] == "separable_only" and not tr.is_separable(
+            labels_top[0], gt_top
+        ):
+            skipped_levels.append(meta["level"])
+            ctx.log(f"clip {clip_id}: skipped, same-role entities overlap at t = 0")
+            continue
+        for res, (gt, ref_labels) in reference.items():
+            # Floor: the same estimator on the uncompressed frames.
+            rows.append(
+                {
+                    **base,
+                    "cell": f"floor_{res}",
+                    "codec": "lossless",
+                    "width": res,
+                    "height": res,
+                    "status": "ok",
+                    **_estimate(ref_labels, ref_labels, gt, res),
+                }
+            )
+        for r in clip_rows:
+            res = int(r["width"])
+            gt, ref_labels = reference[res]
+            spec = EncodeSpec(
+                codec=r["codec"],
+                width=res,
+                height=int(r["height"]),
+                fps=float(r["fps"]),
+                bpp=float(r["bpp"]),
+                preset=r["preset"],
+                tune=r["tune"],
+                rate_control=r["rate_control"],
+                gop_type=r["gop_type"],
+                gop_length=int(r["gop_length"]),
+                b_frames=int(r["b_frames"]),
+                chroma=r["chroma"],
+            )
+            row = {
+                **base,
+                "cell": spec.key,
+                **spec.as_row(),
+                "actual_bpp": r["actual_bpp"],
+                "status": "failed",
+            }
+            path = Path(bitstream_dir) / spec.key / f"{clip_id}{common.extension(spec)}"
+            try:
+                decoded, decoder = common.decode_for_metrics(path, spec)
+                if len(decoded) != meta["n_frames"]:
+                    raise CodecError(f"decoded {len(decoded)} frames, expected {meta['n_frames']}")
+                labels = ph.classify(decoded.to_rgb(), lut)
+                row.update(decode_backend=decoder, **_estimate(labels, ref_labels, gt, res))
+                row["status"] = "ok"
+            except Exception as exc:
+                row["error"] = " ".join(str(exc).split())[:300]
+                ctx.fail(f"{spec.key} {clip_id}", exc)
+            rows.append(row)
+        ctx.log(f"clip {i + 1}/{len(by_clip)} {clip_id}: {len(rows)} rows so far")
+
+    csv_path = common.write_csv(ctx.path(ctx.cfg["output"]["csv"]), rows)
+    ctx.write_manifest(
+        ctx.cfg["output"]["manifest"],
+        grid=grid_name,
+        e1_csv=str(e1_csv),
+        rows=len(rows),
+        levels_skipped_not_separable=sorted(set(skipped_levels)),
+        estimator={
+            "palette_colours": len(palette.KINETIX.colours),
+            "chroma_upsampling": "bilinear",
+            "scored_entities": "role entities entirely inside the frame",
+            "contact_gap_px": {r: tr.contact_gap_px(r) for r in (256, 512, 1024)},
+        },
+    )
+    ctx.log(f"wrote {csv_path} ({len(rows)} rows, {len(ctx.failures)} failures)")
+    return 0

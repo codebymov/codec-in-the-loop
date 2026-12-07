@@ -26,9 +26,7 @@ def rgb_to_yuv444(rgb: np.ndarray) -> np.ndarray:
     y = KR * r + KG * g + KB * b
     cb = (b - y) / (2 * (1 - KB))
     cr = (r - y) / (2 * (1 - KR))
-    out = np.stack(
-        [16 + y * (219 / 255), 128 + cb * (224 / 255), 128 + cr * (224 / 255)], axis=-1
-    )
+    out = np.stack([16 + y * (219 / 255), 128 + cb * (224 / 255), 128 + cr * (224 / 255)], axis=-1)
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
@@ -88,8 +86,9 @@ def rgb_to_planes(rgb: np.ndarray, chroma: str) -> tuple[np.ndarray, np.ndarray,
     return yuv[..., 0], subsample(yuv[..., 1], chroma), subsample(yuv[..., 2], chroma)
 
 
-def planes_to_rgb(y: np.ndarray, u: np.ndarray, v: np.ndarray, chroma: str,
-                  mode: str = "bilinear") -> np.ndarray:
+def planes_to_rgb(
+    y: np.ndarray, u: np.ndarray, v: np.ndarray, chroma: str, mode: str = "bilinear"
+) -> np.ndarray:
     """Planar (Y, U, V) -> uint8 RGB [..., H, W, 3]."""
     uf = upsample(u, chroma, mode).astype(np.float32)
     vf = upsample(v, chroma, mode).astype(np.float32)

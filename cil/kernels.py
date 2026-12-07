@@ -31,8 +31,9 @@ def nv12_to_rgb(y: np.ndarray, uv: np.ndarray, impl: str = "scalar") -> np.ndarr
     return _native.nv12_to_rgb(y, uv, impl)
 
 
-def benchmark(resolution: int, impl: str, min_seconds: float = 0.5, repeats: int = 5,
-              seed: int = 0) -> dict:
+def benchmark(
+    resolution: int, impl: str, min_seconds: float = 0.5, repeats: int = 5, seed: int = 0
+) -> dict:
     """Single-thread throughput on one random frame. Returns the best of ``repeats``."""
     rng = np.random.default_rng(seed)
     y = rng.integers(16, 236, (resolution, resolution), dtype=np.uint8)
@@ -46,7 +47,11 @@ def benchmark(resolution: int, impl: str, min_seconds: float = 0.5, repeats: int
             n += 1
         best = min(best, elapsed / n)
     return {
-        "kernel": "nv12_to_rgb", "impl": impl, "resolution": resolution, "threads": 1,
-        "seconds_per_frame": best, "frames_per_second": 1 / best,
+        "kernel": "nv12_to_rgb",
+        "impl": impl,
+        "resolution": resolution,
+        "threads": 1,
+        "seconds_per_frame": best,
+        "frames_per_second": 1 / best,
         "megapixels_per_second": resolution * resolution / best / 1e6,
     }

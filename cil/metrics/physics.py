@@ -54,10 +54,9 @@ class Palette:
         """
         cols = self.colours.astype(np.int32)
         axis = np.arange(256, dtype=np.int32)
-        gb = (
-            (axis[:, None, None] - cols[None, None, :, 1]) ** 2
-            + (axis[None, :, None] - cols[None, None, :, 2]) ** 2
-        )  # [G, B, K]
+        gb = (axis[:, None, None] - cols[None, None, :, 1]) ** 2 + (
+            axis[None, :, None] - cols[None, None, :, 2]
+        ) ** 2  # [G, B, K]
         out = np.empty((256, 256, 256), np.uint8)
         for r in range(256):
             d = gb + (r - cols[:, 0]) ** 2
@@ -82,8 +81,9 @@ def components(labels: np.ndarray, cls: int) -> tuple[np.ndarray, np.ndarray]:
     return com[:, ::-1].copy(), areas
 
 
-def match_frame(labels: np.ndarray, gt_pos: np.ndarray, gt_class: np.ndarray,
-                valid: np.ndarray) -> np.ndarray:
+def match_frame(
+    labels: np.ndarray, gt_pos: np.ndarray, gt_class: np.ndarray, valid: np.ndarray
+) -> np.ndarray:
     """Estimated position [N, 2] of every entity in one frame; NaN where unmatched.
 
     Only entities with ``valid`` set and a class in ROLE_CLASSES are matched.
@@ -117,19 +117,19 @@ def masks_adjacent(labels: np.ndarray, gap_px: int = 1) -> bool:
 class GroundTruth:
     """Per-frame simulator state for one clip, projected to image pixels."""
 
-    pos: np.ndarray        # [T, N, 2] (x, y) in pixels
-    vel: np.ndarray        # [T, N, 2] pixels per frame
-    cls: np.ndarray        # [N] class of each entity
-    valid: np.ndarray      # [T, N] entity exists in this frame (takes part in matching)
-    scored: np.ndarray     # [T, N] entity is entirely inside the frame (counts in the metrics)
-    episode: np.ndarray    # [T] episode index within the clip
-    contact: np.ndarray    # [T] simulator reports target-goal contact in this frame
+    pos: np.ndarray  # [T, N, 2] (x, y) in pixels
+    vel: np.ndarray  # [T, N, 2] pixels per frame
+    cls: np.ndarray  # [N] class of each entity
+    valid: np.ndarray  # [T, N] entity exists in this frame (takes part in matching)
+    scored: np.ndarray  # [T, N] entity is entirely inside the frame (counts in the metrics)
+    episode: np.ndarray  # [T] episode index within the clip
+    contact: np.ndarray  # [T] simulator reports target-goal contact in this frame
 
 
 @dataclass
 class Estimate:
-    pos: np.ndarray        # [T, N, 2], NaN where missed
-    adjacent: np.ndarray   # [T] target and goal masks adjacent
+    pos: np.ndarray  # [T, N, 2], NaN where missed
+    adjacent: np.ndarray  # [T] target and goal masks adjacent
 
 
 def estimate_clip(labels: np.ndarray, gt: GroundTruth, gap_px: int = 1) -> Estimate:
@@ -159,8 +159,9 @@ def _first_per_episode(flag: np.ndarray, episode: np.ndarray) -> dict[int, int |
     return out
 
 
-def clip_metrics(est: Estimate, gt: GroundTruth, labels: np.ndarray, ref_labels: np.ndarray,
-                 width: int) -> dict[str, float]:
+def clip_metrics(
+    est: Estimate, gt: GroundTruth, labels: np.ndarray, ref_labels: np.ndarray, width: int
+) -> dict[str, float]:
     """Metrics for one clip. Undefined quantities are NaN, never zero."""
     tracked = gt.valid & gt.scored & np.isin(gt.cls, ROLE_CLASSES)[None, :]
     matched = tracked & np.isfinite(est.pos[..., 0])

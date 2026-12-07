@@ -19,8 +19,16 @@ from typing import Any
 from cil import __version__, tools
 
 PACKAGES = [
-    "numpy", "scipy", "jax", "jaxlib", "kinetix-env", "jax2d", "PyNvVideoCodec",
-    "cupy-cuda12x", "matplotlib", "pyyaml",
+    "numpy",
+    "scipy",
+    "jax",
+    "jaxlib",
+    "kinetix-env",
+    "jax2d",
+    "PyNvVideoCodec",
+    "cupy-cuda12x",
+    "matplotlib",
+    "pyyaml",
 ]
 
 
@@ -39,8 +47,10 @@ def _out(cmd: list[str]) -> str:
 def _gpu() -> list[dict[str, str]]:
     fields = ["name", "driver_version", "memory.total", "vbios_version", "uuid"]
     out = _out(["nvidia-smi", f"--query-gpu={','.join(fields)}", "--format=csv,noheader"])
-    return [dict(zip(fields, [v.strip() for v in line.split(",")], strict=True))
-            for line in out.splitlines()]
+    return [
+        dict(zip(fields, [v.strip() for v in line.split(",")], strict=True))
+        for line in out.splitlines()
+    ]
 
 
 def _git() -> dict[str, Any]:

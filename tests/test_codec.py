@@ -33,8 +33,12 @@ def test_probe_drops_and_logs_once_per_configuration():
         calls.append(s.key)
         return "no 4:4:4" if (s.codec, s.chroma) == ("av1", "yuv444p") else None
 
-    specs = [spec(codec=c, chroma=ch, bpp=b) for c in ["hevc", "av1"]
-             for ch in ["yuv420p", "yuv444p"] for b in [0.1, 0.2, 0.4]]
+    specs = [
+        spec(codec=c, chroma=ch, bpp=b)
+        for c in ["hevc", "av1"]
+        for ch in ["yuv420p", "yuv444p"]
+        for b in [0.1, 0.2, 0.4]
+    ]
     kept, dropped = probe.probe_specs(specs, fake)
     assert len(calls) == 4 and len(kept) == 9 and len(dropped) == 3
     assert all(d["reason"] == "no 4:4:4" and d["cell"].startswith("av1") for d in dropped)
@@ -70,7 +74,7 @@ def test_nvenc_nvdec_round_trip(codec, tmp_path):
     # 256 px: NVENC rejects frames as small as 128 x 128 on this hardware.
     rgb = np.full((32, 256, 256, 3), 255, np.uint8)
     for i in range(32):
-        rgb[i, 40:72, 10 + 2 * i:42 + 2 * i] = (0, 102, 204)
+        rgb[i, 40:72, 10 + 2 * i : 42 + 2 * i] = (0, 102, 204)
     s = spec(codec=codec, bpp=0.2)
     src = Planes.from_rgb(rgb, "yuv420p")
     result = nv.encode(s, src)

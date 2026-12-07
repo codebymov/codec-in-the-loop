@@ -116,8 +116,10 @@ class Roller:
         from kinetix.util import load_pretrained_checkpoint
 
         params, pretrained = load_pretrained_checkpoint(str(checkpoint_dir))
-        if pretrained["env"] != {"observation_type": "symbolic_entity",
-                                 "action_type": "multi_discrete"}:
+        if pretrained["env"] != {
+            "observation_type": "symbolic_entity",
+            "action_type": "multi_discrete",
+        }:
             raise ValueError(f"unsupported checkpoint interface: {pretrained['env']}")
         config = dict(pretrained["model"])
         # Defaults of Kinetix's configs/model/model-transformer.yaml that the
@@ -139,6 +141,7 @@ class Roller:
         env, env_params = self.env, self.env_params
 
         if policy == "random":
+
             def act(rng, obs):
                 return env.action_space(env_params).sample(rng)
         elif policy == "teacher":
@@ -191,8 +194,13 @@ class Roller:
 
         return jax.jit(rollout)
 
-    def roll(self, policy: str, rollout: int, n_frames: int,
-             resolutions: tuple[int, ...] = (256, 512, 1024)) -> Clip:
+    def roll(
+        self,
+        policy: str,
+        rollout: int,
+        n_frames: int,
+        resolutions: tuple[int, ...] = (256, 512, 1024),
+    ) -> Clip:
         jax = self._jax
         key = (policy, n_frames)
         if key not in self._rollouts:
@@ -207,37 +215,43 @@ class Roller:
 
         def both(field):  # polygons first, then circles
             return np.concatenate(
-                [np.asarray(getattr(states.polygon, field)),
-                 np.asarray(getattr(states.circle, field))], axis=1)
+                [
+                    np.asarray(getattr(states.polygon, field)),
+                    np.asarray(getattr(states.circle, field)),
+                ],
+                axis=1,
+            )
 
         n_poly = self.static_env_params.num_polygons
         n_circ = self.static_env_params.num_circles
         truth = {
-            "position": both("position").astype(np.float32),          # [T, N, 2] world units
-            "velocity": both("velocity").astype(np.float32),          # [T, N, 2] world units / s
+            "position": both("position").astype(np.float32),  # [T, N, 2] world units
+            "velocity": both("velocity").astype(np.float32),  # [T, N, 2] world units / s
             "rotation": both("rotation").astype(np.float32),
             "angular_velocity": both("angular_velocity").astype(np.float32),
             "active": both("active").astype(bool),
             "fixed": both("inverse_mass") == 0,
-            "role": np.concatenate([np.asarray(states.polygon_shape_roles),
-                                    np.asarray(states.circle_shape_roles)], axis=1).astype(np.int8),
-            "radius": np.asarray(states.circle.radius).astype(np.float32),      # [T, n_circ]
+            "role": np.concatenate(
+                [np.asarray(states.polygon_shape_roles), np.asarray(states.circle_shape_roles)],
+                axis=1,
+            ).astype(np.int8),
+            "radius": np.asarray(states.circle.radius).astype(np.float32),  # [T, n_circ]
             "vertices": np.asarray(states.polygon.vertices).astype(np.float32),
             "n_vertices": np.asarray(states.polygon.n_vertices).astype(np.int8),
             "is_circle": np.arange(n_poly + n_circ) >= n_poly,
             "episode": pad0(outs["episode"]),
             "reset": pad0(outs["reset"]),
             "terminal": pad0(outs["terminal"]),
-            "contact": pad0(outs["contact"]),         # simulator reports green-blue contact
+            "contact": pad0(outs["contact"]),  # simulator reports green-blue contact
             "reward": pad0(outs["reward"]),
-            "action": pad0(outs["action"]),           # action that led to this frame
+            "action": pad0(outs["action"]),  # action that led to this frame
         }
 
         frames = {}
         for res in resolutions:
             chunks = []
             for start in range(0, n_frames, RENDER_CHUNK):
-                part = jax.tree.map(lambda x, s=start: x[s:s + RENDER_CHUNK], states)
+                part = jax.tree.map(lambda x, s=start: x[s : s + RENDER_CHUNK], states)
                 px = np.asarray(self._renderers[res](part))
                 # Kinetix images are [x, y] with y up; uint8 by truncation as in its examples.
                 chunks.append(px.astype(np.uint8).transpose(0, 2, 1, 3)[:, ::-1])
@@ -287,14 +301,23 @@ def save_clip(clip: Clip, root: str | Path) -> Path:
     for res, frames in clip.frames.items():
         path = out / f"frames_{res}.npz"
         np.savez_compressed(path, frames=frames)
-        sizes[str(res)] = {"bytes": path.stat().st_size, "raw_bytes": int(frames.nbytes),
-                           "crc32": zlib.crc32(frames.tobytes())}
+        sizes[str(res)] = {
+            "bytes": path.stat().st_size,
+            "raw_bytes": int(frames.nbytes),
+            "crc32": zlib.crc32(frames.tobytes()),
+        }
     (out / "meta.json").write_text(json.dumps({**clip.meta, "frames": sizes}, indent=2) + "\n")
     return out
 
 
-def roll_and_save(roller: Roller, policy: str, rollout: int, n_frames: int,
-                  resolutions: tuple[int, ...], root: str | Path) -> dict:
+def roll_and_save(
+    roller: Roller,
+    policy: str,
+    rollout: int,
+    n_frames: int,
+    resolutions: tuple[int, ...],
+    root: str | Path,
+) -> dict:
     """Roll one clip, write it, and return its metadata (as stored in meta.json)."""
     return load_meta(save_clip(roller.roll(policy, rollout, n_frames, resolutions), root))
 

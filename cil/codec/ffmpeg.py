@@ -38,8 +38,18 @@ def _raw_bytes(planes: Planes) -> bytes:
 
 
 def _raw_input(spec: EncodeSpec) -> list[str]:
-    return ["-f", "rawvideo", "-pix_fmt", spec.chroma, "-s", f"{spec.width}x{spec.height}",
-            "-r", f"{spec.fps:g}", "-i", "pipe:0"]
+    return [
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        spec.chroma,
+        "-s",
+        f"{spec.width}x{spec.height}",
+        "-r",
+        f"{spec.fps:g}",
+        "-i",
+        "pipe:0",
+    ]
 
 
 def _gop_args(spec: EncodeSpec) -> tuple[int, int]:
@@ -55,8 +65,24 @@ def _gop_args(spec: EncodeSpec) -> tuple[int, int]:
 def hardware_args(spec: EncodeSpec) -> list[str]:
     encoder = config.load_codec(spec.codec)["hardware"]["encoder"]
     gop, bf = _gop_args(spec)
-    args = ["-c:v", encoder, "-preset", spec.preset, "-tune", spec.tune, "-rc", spec.rate_control,
-            "-b:v", str(spec.bitrate), "-g", str(gop), "-bf", str(bf), "-strict_gop", "1"]
+    args = [
+        "-c:v",
+        encoder,
+        "-preset",
+        spec.preset,
+        "-tune",
+        spec.tune,
+        "-rc",
+        spec.rate_control,
+        "-b:v",
+        str(spec.bitrate),
+        "-g",
+        str(gop),
+        "-bf",
+        str(bf),
+        "-strict_gop",
+        "1",
+    ]
     if spec.chroma == "yuv444p" and spec.codec in _PROFILE_444:
         args += ["-profile:v", _PROFILE_444[spec.codec]]
     return args
@@ -79,8 +105,19 @@ def encode(spec: EncodeSpec, planes: Planes, hardware: bool = True) -> EncodeRes
     if planes.chroma != spec.chroma:
         raise ValueError("planes do not match the encode spec")
     codec_args = hardware_args(spec) if hardware else software_args(spec)
-    cmd = [tools.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin", *_raw_input(spec),
-           *codec_args, "-an", "-f", _MUXER[spec.codec], "pipe:1"]
+    cmd = [
+        tools.ffmpeg(),
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        *_raw_input(spec),
+        *codec_args,
+        "-an",
+        "-f",
+        _MUXER[spec.codec],
+        "pipe:1",
+    ]
     raw = _raw_bytes(planes)
     t0 = time.perf_counter()
     try:
@@ -88,8 +125,16 @@ def encode(spec: EncodeSpec, planes: Planes, hardware: bool = True) -> EncodeRes
     except tools.ToolError as exc:
         raise CodecError(f"{codec_args[1]} {spec.key}: {exc}") from exc
     seconds = time.perf_counter() - t0  # includes process start-up; no per-frame latency here
-    return EncodeResult(bitstream=bitstream, n_frames=len(planes), n_packets=-1, picture_types=[],
-                        seconds=seconds, latencies_ms=[], backend=BACKEND, encoder=codec_args[1])
+    return EncodeResult(
+        bitstream=bitstream,
+        n_frames=len(planes),
+        n_packets=-1,
+        picture_types=[],
+        seconds=seconds,
+        latencies_ms=[],
+        backend=BACKEND,
+        encoder=codec_args[1],
+    )
 
 
 def probe(spec: EncodeSpec, hardware: bool = True) -> str | None:
@@ -106,8 +151,22 @@ def probe(spec: EncodeSpec, hardware: bool = True) -> str | None:
 def decode(path: str | Path, spec: EncodeSpec) -> Planes:
     """Software decode to planar YUV in the stream's own pixel format."""
     decoder = config.load_codec(spec.codec)["software"]["decoder"]
-    cmd = [tools.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin", "-c:v", decoder,
-           "-i", str(path), "-f", "rawvideo", "-pix_fmt", spec.chroma, "pipe:1"]
+    cmd = [
+        tools.ffmpeg(),
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        "-c:v",
+        decoder,
+        "-i",
+        str(path),
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        spec.chroma,
+        "pipe:1",
+    ]
     try:
         raw = tools.run(cmd)
     except tools.ToolError as exc:
@@ -121,9 +180,9 @@ def planes_from_raw(raw: bytes, spec: EncodeSpec) -> Planes:
     if len(raw) == 0 or len(raw) % size:
         raise CodecError(f"decoded {len(raw)} bytes, not a multiple of the frame size {size}")
     a = np.frombuffer(raw, np.uint8).reshape(-1, size)
-    y = a[:, :h * w].reshape(-1, h, w)
-    u = a[:, h * w:h * w + ch * cw].reshape(-1, ch, cw)
-    v = a[:, h * w + ch * cw:].reshape(-1, ch, cw)
+    y = a[:, : h * w].reshape(-1, h, w)
+    u = a[:, h * w : h * w + ch * cw].reshape(-1, ch, cw)
+    v = a[:, h * w + ch * cw :].reshape(-1, ch, cw)
     return Planes(y, u, v, spec.chroma)
 
 
@@ -135,12 +194,34 @@ def vmaf(reference: Planes, distorted: Planes, spec: EncodeSpec, threads: int = 
         ref, dist, log = Path(tmp) / "ref.yuv", Path(tmp) / "dist.yuv", Path(tmp) / "vmaf.json"
         ref.write_bytes(_raw_bytes(reference))
         dist.write_bytes(_raw_bytes(distorted))
-        raw = ["-f", "rawvideo", "-pix_fmt", spec.chroma, "-s", f"{spec.width}x{spec.height}",
-               "-r", f"{spec.fps:g}"]
-        cmd = [tools.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin",
-               *raw, "-i", str(dist), *raw, "-i", str(ref),
-               "-lavfi", f"[0:v][1:v]libvmaf=log_fmt=json:log_path={log}:n_threads={threads}",
-               "-f", "null", "-"]
+        raw = [
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            spec.chroma,
+            "-s",
+            f"{spec.width}x{spec.height}",
+            "-r",
+            f"{spec.fps:g}",
+        ]
+        cmd = [
+            tools.ffmpeg(),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            *raw,
+            "-i",
+            str(dist),
+            *raw,
+            "-i",
+            str(ref),
+            "-lavfi",
+            f"[0:v][1:v]libvmaf=log_fmt=json:log_path={log}:n_threads={threads}",
+            "-f",
+            "null",
+            "-",
+        ]
         try:
             tools.run(cmd)
             return float(json.loads(log.read_text())["pooled_metrics"]["vmaf"]["mean"])
@@ -150,6 +231,7 @@ def vmaf(reference: Planes, distorted: Planes, spec: EncodeSpec, threads: int = 
 
 def capabilities() -> dict:
     """Which encoders, decoders and filters this FFmpeg build has."""
+
     def names(kind: str) -> set[str]:
         out = tools.run([tools.ffmpeg(), "-hide_banner", f"-{kind}"]).decode(errors="replace")
         return set(re.findall(r"^\s*[A-Z.]{2,}\s+(\S+)", out, re.M))

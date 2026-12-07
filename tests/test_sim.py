@@ -82,8 +82,9 @@ def test_estimator_floor_on_lossless_frames_is_sub_pixel(clip):
     for res in (256, 1024):
         gt = tr.ground_truth(clip.truth, clip.meta, res)
         labels = ph.classify(clip.frames[res], lut)
-        m = ph.clip_metrics(ph.estimate_clip(labels, gt, tr.contact_gap_px(res)), gt, labels,
-                            labels, res)
+        m = ph.clip_metrics(
+            ph.estimate_clip(labels, gt, tr.contact_gap_px(res)), gt, labels, labels, res
+        )
         assert tr.is_separable(labels[0], gt)
         assert m["position_error_rel"] < 0.002 and m["entity_miss_rate"] == 0
         assert m["colour_class_error"] == 0

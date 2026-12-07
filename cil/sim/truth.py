@@ -11,7 +11,7 @@ from cil.sim import rollout as ro
 def fully_visible(truth: dict[str, np.ndarray], resolution: int) -> np.ndarray:
     """[T, N]: the entity's bounding circle lies inside the rendered view."""
     n_poly = truth["vertices"].shape[1]
-    corner = np.linalg.norm(truth["vertices"], axis=-1)                 # [T, n_poly, V]
+    corner = np.linalg.norm(truth["vertices"], axis=-1)  # [T, n_poly, V]
     used = np.arange(corner.shape[-1])[None, None, :] < truth["n_vertices"][..., None]
     extent = np.concatenate([np.where(used, corner, 0).max(-1), truth["radius"]], axis=1)
     assert extent.shape[1] == truth["position"].shape[1] and n_poly <= extent.shape[1]

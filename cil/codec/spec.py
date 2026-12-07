@@ -12,7 +12,7 @@ from cil.metrics import colour
 
 @dataclass(frozen=True)
 class EncodeSpec:
-    codec: str                 # h264 | hevc | av1
+    codec: str  # h264 | hevc | av1
     width: int
     height: int
     fps: float
@@ -20,7 +20,7 @@ class EncodeSpec:
     preset: str = "p4"
     tune: str = "hq"
     rate_control: str = "vbr"
-    gop_type: str = "ippp"     # intra_only | ippp | b_frames
+    gop_type: str = "ippp"  # intra_only | ippp | b_frames
     gop_length: int = 60
     b_frames: int = 0
     chroma: str = "yuv420p"
@@ -31,10 +31,15 @@ class EncodeSpec:
 
     @property
     def key(self) -> str:
-        gop = {"ippp": f"ippp{self.gop_length}", "intra_only": "intra",
-               "b_frames": f"b{self.b_frames}g{self.gop_length}"}[self.gop_type]
-        return (f"{self.codec}_{self.preset}_{self.tune}_{self.rate_control}_bpp{self.bpp:g}_"
-                f"{gop}_{self.chroma}_{self.width}")
+        gop = {
+            "ippp": f"ippp{self.gop_length}",
+            "intra_only": "intra",
+            "b_frames": f"b{self.b_frames}g{self.gop_length}",
+        }[self.gop_type]
+        return (
+            f"{self.codec}_{self.preset}_{self.tune}_{self.rate_control}_bpp{self.bpp:g}_"
+            f"{gop}_{self.chroma}_{self.width}"
+        )
 
     def as_row(self) -> dict:
         return asdict(self)
@@ -44,10 +49,17 @@ class EncodeSpec:
         """Build from a grid cell with keys codec, preset, tune, bpp, gop, chroma, resolution."""
         gop = cell["gop"]
         return cls(
-            codec=cell["codec"], width=cell["resolution"], height=cell["resolution"], fps=fps,
-            bpp=cell["bpp"], preset=cell.get("preset", "p4"), tune=cell.get("tune", "hq"),
-            rate_control=cell.get("rate_control", rate_control), gop_type=gop["type"],
-            gop_length=gop.get("length", 1), b_frames=gop.get("b", 0),
+            codec=cell["codec"],
+            width=cell["resolution"],
+            height=cell["resolution"],
+            fps=fps,
+            bpp=cell["bpp"],
+            preset=cell.get("preset", "p4"),
+            tune=cell.get("tune", "hq"),
+            rate_control=cell.get("rate_control", rate_control),
+            gop_type=gop["type"],
+            gop_length=gop.get("length", 1),
+            b_frames=gop.get("b", 0),
             chroma=cell.get("chroma", "yuv420p"),
         )
 
@@ -58,8 +70,8 @@ class EncodeResult:
     n_frames: int
     n_packets: int
     picture_types: list[int]
-    seconds: float              # wall time for the whole clip, input conversion excluded
-    latencies_ms: list[float]   # per submitted frame: time spent in the encode call
+    seconds: float  # wall time for the whole clip, input conversion excluded
+    latencies_ms: list[float]  # per submitted frame: time spent in the encode call
     backend: str
     encoder: str
 

@@ -22,7 +22,7 @@ def scene(green_xy, blue_xy=(50, 20), size=64, half=3):
     img[:] = WHITE
     img[56:] = GREY
     for (x, y), col in [(blue_xy, BLUE), (green_xy, GREEN)]:
-        img[y - half:y + half + 1, x - half:x + half + 1] = col
+        img[y - half : y + half + 1, x - half : x + half + 1] = col
     return img
 
 
@@ -34,7 +34,10 @@ def gt_for(green_track, blue_xy=(50, 20), episode=None, contact=None):
     vel = np.zeros_like(pos)
     vel[1:-1, 0] = (pos[2:, 0] - pos[:-2, 0]) / 2
     return ph.GroundTruth(
-        pos=pos, vel=vel, cls=np.array([ph.TARGET, ph.GOAL]), valid=np.ones((t, 2), bool),
+        pos=pos,
+        vel=vel,
+        cls=np.array([ph.TARGET, ph.GOAL]),
+        valid=np.ones((t, 2), bool),
         scored=np.ones((t, 2), bool),
         episode=np.zeros(t, int) if episode is None else episode,
         contact=np.zeros(t, bool) if contact is None else contact,

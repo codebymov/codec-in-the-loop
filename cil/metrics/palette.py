@@ -13,17 +13,17 @@ from cil.metrics.physics import BACKGROUND, DECORATION, GOAL, HAZARD, NEUTRAL, T
 
 _ENTRIES = [
     ((255, 255, 255), BACKGROUND),
-    ((160, 160, 160), NEUTRAL),      # dynamic shape without a role
-    ((80, 80, 80), NEUTRAL),         # fixed shape without a role
-    ((0, 204, 0), TARGET),           # green: must touch the goal
-    ((0, 102, 0), TARGET),           # fixed green
-    ((0, 102, 204), GOAL),           # blue
-    ((0, 51, 102), GOAL),            # fixed blue
-    ((255, 102, 102), HAZARD),       # red
-    ((127, 51, 51), HAZARD),         # fixed red
-    ((0, 0, 0), DECORATION),         # outlines and circle direction marks
-    ((93, 93, 93), DECORATION),      # thruster texture
-    ((255, 255, 0), DECORATION),     # joint and thruster binding colours and their shades
+    ((160, 160, 160), NEUTRAL),  # dynamic shape without a role
+    ((80, 80, 80), NEUTRAL),  # fixed shape without a role
+    ((0, 204, 0), TARGET),  # green: must touch the goal
+    ((0, 102, 0), TARGET),  # fixed green
+    ((0, 102, 204), GOAL),  # blue
+    ((0, 51, 102), GOAL),  # fixed blue
+    ((255, 102, 102), HAZARD),  # red
+    ((127, 51, 51), HAZARD),  # fixed red
+    ((0, 0, 0), DECORATION),  # outlines and circle direction marks
+    ((93, 93, 93), DECORATION),  # thruster texture
+    ((255, 255, 0), DECORATION),  # joint and thruster binding colours and their shades
     ((254, 254, 0), DECORATION),
     ((195, 195, 0), DECORATION),
     ((131, 131, 0), DECORATION),

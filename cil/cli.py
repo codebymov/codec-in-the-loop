@@ -38,20 +38,57 @@ def _cmd_sim(args: argparse.Namespace) -> int:
                 t0 = time.perf_counter()
                 try:
                     roller = ro.get_roller(level, checkpoint)
-                    clip = ro.roll_and_save(roller, policy, k, args.frames,
-                                            tuple(args.resolutions), out)
+                    clip = ro.roll_and_save(
+                        roller, policy, k, args.frames, tuple(args.resolutions), out
+                    )
                 except Exception as exc:  # recorded in the manifest, never hidden
                     failures.append({"clip_id": cid, "error": f"{type(exc).__name__}: {exc}"[:500]})
                     print(f"FAILED {cid}: {exc}", file=sys.stderr)
                     continue
                 clips.append(clip)
-                print(f"{cid}: {clip['n_episodes']} episodes, {clip['n_goal_contacts']} goal "
-                      f"contacts, {time.perf_counter() - t0:.1f} s", flush=True)
+                print(
+                    f"{cid}: {clip['n_episodes']} episodes, {clip['n_goal_contacts']} goal "
+                    f"contacts, {time.perf_counter() - t0:.1f} s",
+                    flush=True,
+                )
     run_args = {k: v for k, v in vars(args).items() if k != "func"}
     m = manifest.collect(extra={"clips": clips, "failures": failures, "args": run_args})
     manifest.write(out / "manifest.json", m)
     print(f"{len(clips)} clips in {out}, {len(failures)} failures")
     return 1 if failures else 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from cil import config
+    from cil.runner import common
+    from cil.tools import REPO_ROOT
+
+    cfg = config.load(args.config)
+    out_dir = Path(args.out_dir) if args.out_dir else None
+    if args.tiny and out_dir is None:
+        out_dir = REPO_ROOT / "cache" / "tiny"  # tiny runs never write to results/
+    ctx = common.RunContext(
+        config_path=Path(args.config),
+        cfg=cfg,
+        tiny=args.tiny,
+        backend=args.hw_backend,
+        out_dir=out_dir,
+    )
+    if cfg["id"] == "e0_decode":
+        from cil.runner import e0
+
+        return e0.run(ctx)
+    if cfg["id"] == "e1_rate_quality":
+        from cil.runner import e1
+
+        return e1.run(ctx, args.grid)
+    if cfg["id"] == "e2_rate_physics":
+        from cil.runner import e2
+
+        return e2.run(ctx)
+    raise SystemExit(f"no runner for experiment {cfg['id']!r}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -73,6 +110,21 @@ def main(argv: list[str] | None = None) -> int:
     p_sim.add_argument("--out", default="cache/sim")
     p_sim.add_argument("--force", action="store_true", help="re-roll clips that already exist")
     p_sim.set_defaults(func=_cmd_sim)
+
+    p_run = sub.add_parser("run", help="run an experiment config")
+    p_run.add_argument("config")
+    p_run.add_argument(
+        "--tiny", action="store_true", help="1 level, 1 codec, 2 bitrates; output under cache/tiny/"
+    )
+    p_run.add_argument("--grid", default="grid_v01", help="E1 grid name")
+    p_run.add_argument(
+        "--hw-backend",
+        default="pynvvideocodec",
+        choices=["pynvvideocodec", "ffmpeg"],
+        help="hardware encode path",
+    )
+    p_run.add_argument("--out-dir", help="rebase the config's output paths under this directory")
+    p_run.set_defaults(func=_cmd_run)
 
     args = parser.parse_args(argv)
     return args.func(args)
