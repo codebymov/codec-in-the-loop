@@ -12,6 +12,14 @@ def work(ctx, task):
     """Stand-in for a clip measurement; fails on request and counts its calls on disk."""
     calls = Path(task["calls_dir"]) / task["clip_id"]
     calls.write_text(calls.read_text() + "x" if calls.exists() else "x")
+    if task.get("die_once") and n_calls(Path(task["calls_dir"]), task["clip_id"]) == 1:
+        import os
+
+        os._exit(11)  # the process vanishes, as with a segfault in a driver library
+    if task.get("die_always"):
+        import os
+
+        os._exit(11)
     if task.get("crash") and not Path(task["calls_dir"], "fixed").exists():
         raise RuntimeError("worker crashed")
     rows = [{"clip_id": task["clip_id"], "value": np.float32(task["n"]) * 2, "status": "ok"}]
@@ -85,3 +93,20 @@ def test_fresh_ignores_parts_and_fingerprint_separates_run_definitions(tmp_path)
     assert summary["clips_resumed_from_parts"] == 0 and n_calls(calls, "c0") == 2
     assert common.fingerprint("e1", ["a", "b"]) == common.fingerprint("e1", ["a", "b"])
     assert common.fingerprint("e1", ["a", "b"]) != common.fingerprint("e1", ["a"])
+
+
+def test_a_dead_worker_costs_no_clips_when_the_crash_is_a_one_off(tmp_path):
+    ctx, tasks, calls = make(tmp_path, workers=2)
+    tasks[3]["die_once"] = True
+    parts, summary = common.run_clips(ctx, tasks, work, tmp_path / "parts")
+    assert [p["clip_id"] for p in parts] == [f"c{i}" for i in range(6)]
+    assert not summary["clips_not_measured"] and not ctx.failures
+    assert n_calls(calls, "c3") == 2 and any("worker process died" in n for n in ctx.notes)
+
+
+def test_a_clip_that_always_kills_its_worker_ends_the_run_with_a_record(tmp_path):
+    ctx, tasks, calls = make(tmp_path, workers=2)
+    tasks[5]["die_always"] = True
+    parts, summary = common.run_clips(ctx, tasks, work, tmp_path / "parts")
+    assert summary["clips_not_measured"] == ["c5"] and len(parts) == 5
+    assert any("c5" in f["where"] for f in ctx.failures)

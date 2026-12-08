@@ -11,6 +11,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -248,19 +249,43 @@ def run_clips(ctx: RunContext, tasks: list[dict], work, parts_dir: Path) -> tupl
                 finished(_run_part(work, ctx, task, paths[task["clip_id"]]))
             except Exception as exc:
                 ctx.fail(f"clip {task['clip_id']} (not measured)", exc)
-    elif todo:
+    else:
         # spawn: each worker gets its own CUDA context; fork would share a broken one.
+        # One clip per process, so a crash inside a driver library costs one clip, and a
+        # dead worker (which breaks the whole pool) only triggers a new pool for the rest.
         spawn = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(max_workers=ctx.workers, mp_context=spawn) as pool:
-            futures = {
-                pool.submit(_run_part, work, ctx, t, paths[t["clip_id"]]): t["clip_id"]
-                for t in todo
-            }
-            for future in as_completed(futures):
-                try:
-                    finished(future.result())
-                except Exception as exc:
-                    ctx.fail(f"clip {futures[future]} (not measured)", exc)
+        pending, errors, restarts = list(todo), {}, 0
+        while pending:
+            before = len(done)
+            errors = {}
+            with ProcessPoolExecutor(
+                max_workers=ctx.workers, mp_context=spawn, max_tasks_per_child=1
+            ) as pool:
+                futures = {
+                    pool.submit(_run_part, work, ctx, t, paths[t["clip_id"]]): t["clip_id"]
+                    for t in pending
+                }
+                for future in as_completed(futures):
+                    try:
+                        finished(future.result())
+                    except Exception as exc:
+                        errors[futures[future]] = exc
+            pending = [t for t in pending if t["clip_id"] not in done]
+            crashed = any(isinstance(e, BrokenProcessPool) for e in errors.values())
+            if not pending or not crashed:
+                break
+            # Stop when two pools in a row measured nothing: the crash is then not a one-off.
+            restarts = restarts + 1 if len(done) == before else 0
+            if restarts >= 2:
+                break
+            ctx.notes.append(
+                f"a worker process died after {len(done)} clips; "
+                f"new pool for the remaining {len(pending)}"
+            )
+            ctx.log(ctx.notes[-1])
+        for cid, exc in errors.items():
+            if cid not in done:
+                ctx.fail(f"clip {cid} (not measured)", exc)
     ordered = [done[t["clip_id"]] for t in tasks if t["clip_id"] in done]
     for part in ordered:
         ctx.failures.extend(part["failures"])
