@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 import csv
+import dataclasses
+import hashlib
+import json
+import multiprocessing
+import os
 import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,6 +33,10 @@ class RunContext:
     out_dir: Path | None = None  # where "results/" and "cache/<exp>/" paths are rebased
     sim_root: Path = REPO_ROOT / "cache" / "sim"
     checkpoint: Path = REPO_ROOT / "cache" / "checkpoints" / "sfl-1m-envs"
+    limit_levels: int | None = None  # first N levels only, for staged scale-up
+    workers: int = 1  # clips measured in parallel (E1, E2); E0 is always serial
+    fresh: bool = False  # ignore per-clip parts left by an earlier run
+    retry_failed: bool = False  # re-run clips whose part holds a failed row
     failures: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -59,36 +70,52 @@ class RunContext:
         return manifest.write(self.path(configured), m)
 
 
+def _roll_missing(missing: list[tuple], checkpoint: Path, n_frames: int, sim_root: Path):
+    """Roll out clips in a process of their own, so the simulator's GPU memory is released."""
+    failures = []
+    for level, policy, k in missing:
+        try:
+            roller = ro.get_roller(level, checkpoint if policy == "teacher" else None)
+            ro.roll_and_save(roller, policy, k, n_frames, (256, 512, 1024), sim_root)
+            print(f"rolled out {ro.clip_id(level, policy, k)}", flush=True)
+        except Exception as exc:
+            failures.append((ro.clip_id(level, policy, k), f"{type(exc).__name__}: {exc}"))
+    return failures
+
+
 def content_clips(ctx: RunContext) -> list[dict]:
     """Metadata of the clips the config asks for, rolling out any that are missing."""
     content = ctx.cfg["content"]
-    levels = config.load_levels(content["levels"])
+    levels = config.load_levels(content["levels"])[: ctx.limit_levels]
     policies = content["policy"] if isinstance(content["policy"], list) else [content["policy"]]
     rollouts = content["rollouts_per_level"]
     if ctx.tiny:
         levels, policies, rollouts = levels[:1], policies[:1], 1
     n_frames = content["frames_per_rollout"]
+    wanted = [(lv, pol, k) for lv in levels for pol in policies for k in range(rollouts)]
+    missing = [w for w in wanted if not (ctx.sim_root / ro.clip_id(*w) / "meta.json").exists()]
+    rollout_errors: dict[str, str] = {}
+    if missing:
+        ctx.log(f"rolling out {len(missing)} missing clips")
+        spawn = multiprocessing.get_context("spawn")
+        try:
+            with ProcessPoolExecutor(max_workers=1, mp_context=spawn) as pool:
+                args = (missing, ctx.checkpoint, n_frames, ctx.sim_root)
+                rollout_errors = dict(pool.submit(_roll_missing, *args).result())
+        except Exception as exc:
+            ctx.fail("content rollout process", exc)
     clips = []
-    for level in levels:
-        for policy in policies:
-            for k in range(rollouts):
-                cid = ro.clip_id(level, policy, k)
-                d = ctx.sim_root / cid
-                try:
-                    if not (d / "meta.json").exists():
-                        roller = ro.get_roller(
-                            level, ctx.checkpoint if policy == "teacher" else None
-                        )
-                        ro.roll_and_save(
-                            roller, policy, k, n_frames, (256, 512, 1024), ctx.sim_root
-                        )
-                        ctx.log(f"rolled out {cid}")
-                    meta = ro.load_meta(d)
-                    if meta["n_frames"] != n_frames or meta["fps"] != content["fps"]:
-                        raise ValueError(f"clip has {meta['n_frames']} frames at {meta['fps']} fps")
-                    clips.append({**meta, "dir": str(d)})
-                except Exception as exc:
-                    ctx.fail(f"content {cid}", exc)
+    for w in wanted:
+        cid = ro.clip_id(*w)
+        try:
+            if cid in rollout_errors:
+                raise RuntimeError(rollout_errors[cid])
+            meta = ro.load_meta(ctx.sim_root / cid)
+            if meta["n_frames"] != n_frames or meta["fps"] != content["fps"]:
+                raise ValueError(f"clip has {meta['n_frames']} frames at {meta['fps']} fps")
+            clips.append({**meta, "dir": str(ctx.sim_root / cid)})
+        except Exception as exc:
+            ctx.fail(f"content {cid}", exc)
     return clips
 
 
@@ -140,3 +167,108 @@ def percentile(values, q: float) -> float:
     import numpy as np
 
     return float(np.percentile(values, q)) if len(values) else float("nan")
+
+
+# --- resumable, parallel per-clip execution ---------------------------------------------
+#
+# E1 and E2 are measured clip by clip. Each finished clip is written to its own "part"
+# file, so an interrupted run continues where it stopped and the final CSV is assembled
+# from the parts in task order: the result does not depend on the number of workers or on
+# how often the run was resumed.
+
+
+def fingerprint(*parts) -> str:
+    """Short hash naming the set of parts that belong to one run definition."""
+    blob = json.dumps(parts, sort_keys=True, default=str).encode()
+    return hashlib.sha256(blob).hexdigest()[:12]
+
+
+def _plain(value):
+    if hasattr(value, "item"):  # NumPy and CuPy scalars
+        return value.item()
+    raise TypeError(f"cannot store {type(value).__name__} in a part file")
+
+
+def _part_is_usable(part: dict, retry_failed: bool) -> bool:
+    if not retry_failed:
+        return True
+    return not part["failures"] and all(r.get("status") != "failed" for r in part["rows"])
+
+
+def _run_part(work, ctx: RunContext, task: dict, part_path: Path) -> dict:
+    """Measure one clip and store its rows. Runs in a worker process when workers > 1."""
+    local = dataclasses.replace(ctx, failures=[], notes=[])
+    t0 = time.perf_counter()
+    part = work(local, task)
+    part.update(clip_id=task["clip_id"], failures=local.failures)
+    part["seconds"] = time.perf_counter() - t0
+    tmp = part_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(part, default=_plain))
+    os.replace(tmp, part_path)  # atomic: a part file is either absent or complete
+    return part
+
+
+def run_clips(ctx: RunContext, tasks: list[dict], work, parts_dir: Path) -> tuple[list[dict], dict]:
+    """Run `work(ctx, task)` once per task, reusing parts from earlier runs.
+
+    `work` must be a module-level function returning {"rows": [...], ...}. Returns the
+    parts in task order and a summary for the manifest. A task that raises, or whose
+    worker dies, leaves no part: it is recorded as a failure and retried by the next run.
+    """
+    parts_dir.mkdir(parents=True, exist_ok=True)
+    paths = {t["clip_id"]: parts_dir / f"{t['clip_id']}.json" for t in tasks}
+    done: dict[str, dict] = {}
+    if not ctx.fresh:
+        for cid, path in paths.items():
+            if path.exists():
+                part = json.loads(path.read_text())
+                if _part_is_usable(part, ctx.retry_failed):
+                    done[cid] = part
+    todo = [t for t in tasks if t["clip_id"] not in done]
+    resumed = len(done)
+    ctx.log(
+        f"{len(tasks)} clips: {resumed} already measured in {parts_dir}, "
+        f"{len(todo)} to run with {ctx.workers} worker(s)"
+    )
+    t0 = time.perf_counter()
+
+    def finished(part: dict) -> None:
+        done[part["clip_id"]] = part
+        n = len(done) - resumed
+        eta = (time.perf_counter() - t0) / n * (len(todo) - n)
+        ctx.log(
+            f"clip {len(done)}/{len(tasks)} {part['clip_id']}: {len(part['rows'])} rows, "
+            f"{len(part['failures'])} failures, {part['seconds']:.0f} s; "
+            f"about {eta / 60:.0f} min left"
+        )
+
+    if ctx.workers <= 1:
+        for task in todo:
+            try:
+                finished(_run_part(work, ctx, task, paths[task["clip_id"]]))
+            except Exception as exc:
+                ctx.fail(f"clip {task['clip_id']} (not measured)", exc)
+    elif todo:
+        # spawn: each worker gets its own CUDA context; fork would share a broken one.
+        spawn = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=ctx.workers, mp_context=spawn) as pool:
+            futures = {
+                pool.submit(_run_part, work, ctx, t, paths[t["clip_id"]]): t["clip_id"]
+                for t in todo
+            }
+            for future in as_completed(futures):
+                try:
+                    finished(future.result())
+                except Exception as exc:
+                    ctx.fail(f"clip {futures[future]} (not measured)", exc)
+    ordered = [done[t["clip_id"]] for t in tasks if t["clip_id"] in done]
+    for part in ordered:
+        ctx.failures.extend(part["failures"])
+    summary = {
+        "workers": ctx.workers,
+        "parts_dir": str(parts_dir),
+        "clips_resumed_from_parts": resumed,
+        "clips_measured_this_run": len(done) - resumed,
+        "clips_not_measured": [t["clip_id"] for t in tasks if t["clip_id"] not in done],
+    }
+    return ordered, summary

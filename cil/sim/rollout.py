@@ -79,6 +79,7 @@ class Roller:
     """
 
     def __init__(self, level: str, checkpoint_dir: str | Path | None = None):
+        _jax_env()
         import jax
         from kinetix.environment import ActionType, ObservationType, make_kinetix_env
         from kinetix.render import make_render_pixels
@@ -279,8 +280,16 @@ class Roller:
 _ROLLERS: dict = {}
 
 
+def _jax_env() -> None:
+    """Call before the first JAX import: stop JAX reserving most of the GPU up front."""
+    import os
+
+    os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
+
+
 def get_roller(level: str, checkpoint_dir: str | Path | None = None) -> Roller:
     """A Roller for ``level`` that reuses compiled functions of same-sized levels."""
+    _jax_env()
     from kinetix.util import load_from_json_file
 
     state, static_env_params, env_params = load_from_json_file(f"{level}.json")

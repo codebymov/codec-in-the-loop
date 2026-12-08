@@ -79,6 +79,23 @@ def measure(
     return row
 
 
+def measure_clip(ctx: common.RunContext, task: dict) -> dict:
+    """All supported cells for one clip. The unit of work of a resumable run."""
+    clip, vmaf_state, rows = task["clip"], {"error": None}, []
+    by_res: dict[int, tuple[np.ndarray, dict[str, Planes]]] = {}
+    for spec in task["specs"]:
+        if spec.width not in by_res:
+            by_res[spec.width] = (ro.load_frames(clip["dir"], spec.width), {})
+        rgb, planes = by_res[spec.width]
+        if spec.chroma not in planes:
+            planes[spec.chroma] = Planes.from_rgb(rgb, spec.chroma)
+        row = measure(ctx, spec, clip, rgb, planes[spec.chroma], task["bitstream_dir"], vmaf_state)
+        # Encode speed is measured while this many clips share the GPU and CPU.
+        row["parallel_workers"] = ctx.workers
+        rows.append(row)
+    return {"rows": rows, "vmaf_error": vmaf_state["error"]}
+
+
 def run(ctx: common.RunContext, grid_name: str = "grid_v01") -> int:
     specs = grid_specs(ctx, grid_name)
     kept, dropped = (specs, [])
@@ -89,20 +106,14 @@ def run(ctx: common.RunContext, grid_name: str = "grid_v01") -> int:
         ctx.log(f"  dropped {d['cell']}: {d['reason'][:140]}")
     clips = common.content_clips(ctx)
     bitstream_dir = ctx.path(ctx.cfg["output"]["bitstreams"])
-    rows, vmaf_state = [], {"error": None}
-    for i, clip in enumerate(clips):
-        by_res: dict[int, tuple[np.ndarray, dict[str, Planes]]] = {}
-        for spec in kept:
-            if spec.width not in by_res:
-                by_res[spec.width] = (ro.load_frames(clip["dir"], spec.width), {})
-            rgb, planes = by_res[spec.width]
-            if spec.chroma not in planes:
-                planes[spec.chroma] = Planes.from_rgb(rgb, spec.chroma)
-            rows.append(
-                measure(ctx, spec, clip, rgb, planes[spec.chroma], bitstream_dir, vmaf_state)
-            )
-        ok = sum(r["status"] == "ok" for r in rows)
-        ctx.log(f"clip {i + 1}/{len(clips)} {clip['clip_id']}: {ok}/{len(rows)} rows ok so far")
+    run_id = common.fingerprint(ctx.cfg["id"], grid_name, [s.key for s in kept], ctx.backend)
+    tasks = [
+        {"clip_id": c["clip_id"], "clip": c, "specs": kept, "bitstream_dir": bitstream_dir}
+        for c in clips
+    ]
+    parts, summary = common.run_clips(ctx, tasks, measure_clip, bitstream_dir / "_rows" / run_id)
+    rows = [row for part in parts for row in part["rows"]]
+    vmaf_errors = sorted({p["vmaf_error"] for p in parts if p["vmaf_error"]})
     csv_path = common.write_csv(ctx.path(ctx.cfg["output"]["csv"]), rows)
     ctx.write_manifest(
         ctx.cfg["output"]["manifest"],
@@ -112,8 +123,12 @@ def run(ctx: common.RunContext, grid_name: str = "grid_v01") -> int:
         cells_dropped=dropped,
         clips=[c["clip_id"] for c in clips],
         rows=len(rows),
-        vmaf_error=vmaf_state["error"],
+        execution=summary,
+        vmaf_errors=vmaf_errors,
         software_reference="not run in v0.1",
     )
     ctx.log(f"wrote {csv_path} ({len(rows)} rows, {len(ctx.failures)} failures)")
+    if summary["clips_not_measured"]:
+        ctx.log(f"{len(summary['clips_not_measured'])} clips not measured: run again to resume")
+        return 1
     return 0

@@ -75,6 +75,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         tiny=args.tiny,
         backend=args.hw_backend,
         out_dir=out_dir,
+        limit_levels=args.limit_levels,
+        workers=args.workers,
+        fresh=args.fresh,
+        retry_failed=args.retry_failed,
     )
     if cfg["id"] == "e0_decode":
         from cil.runner import e0
@@ -165,6 +169,16 @@ def main(argv: list[str] | None = None) -> int:
         help="hardware encode path",
     )
     p_run.add_argument("--out-dir", help="rebase the config's output paths under this directory")
+    p_run.add_argument("--limit-levels", type=int, help="use only the first N levels")
+    p_run.add_argument(
+        "--workers", type=int, default=1, help="clips measured in parallel (E1, E2; E0 is serial)"
+    )
+    p_run.add_argument(
+        "--fresh", action="store_true", help="ignore clips already measured by an earlier run"
+    )
+    p_run.add_argument(
+        "--retry-failed", action="store_true", help="re-run clips that have a failed row"
+    )
     p_run.set_defaults(func=_cmd_run)
 
     p_rep = sub.add_parser("report", help="BD-rate table, E2 analysis and figures from the CSVs")

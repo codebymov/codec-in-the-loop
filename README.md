@@ -38,6 +38,15 @@ uv run cil run configs/experiments/e2_rate_physics.yaml --tiny
 uv run cil report --tiny                                   # BD-rate, E2 analysis, figures
 ```
 
+E1 and E2 are measured clip by clip and are resumable: every finished clip is stored
+under `cache/<experiment>/_rows/`, a re-run continues where the last one stopped, and
+the CSV is assembled in clip order, so it does not depend on `--workers` or on the
+number of restarts. `--workers N` measures N clips in parallel (4 fit in 16 GB of GPU
+memory; encode speed columns are then taken under load, see `parallel_workers`).
+`--retry-failed` re-runs clips with a failed row, `--fresh` ignores earlier parts,
+`--limit-levels N` uses the first N levels. E0 is always serial. `cache` may be a
+symlink to a larger disk.
+
 Tiny runs write under `cache/tiny/`. Without `--tiny` the outputs go to the
 paths in the config (`results/`, `cache/e1/`). A failed cell stays in the CSV
 with `status = failed` and its error, and is listed in the manifest.
