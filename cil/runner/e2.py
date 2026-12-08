@@ -8,7 +8,7 @@ from pathlib import Path
 
 from cil import config
 from cil.codec.spec import CodecError, EncodeSpec
-from cil.metrics import palette
+from cil.metrics import accel, palette
 from cil.metrics import physics as ph
 from cil.runner import common
 from cil.sim import rollout as ro
@@ -43,7 +43,7 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
     reference: dict[int, tuple] = {}
     for res in sorted({int(r["width"]) for r in clip_rows}):
         gt = tr.ground_truth(truth, meta, res)
-        ref_labels = ph.classify(ro.load_frames(clip_dir, res), lut)
+        ref_labels = accel.classify(ro.load_frames(clip_dir, res), lut)
         reference[res] = (gt, ref_labels)
     # Level filter, decided on lossless frames at the largest resolution in the grid.
     gt_top, labels_top = reference[max(reference)]
@@ -93,7 +93,7 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
             decoded, decoder = common.decode_for_metrics(path, spec)
             if len(decoded) != meta["n_frames"]:
                 raise CodecError(f"decoded {len(decoded)} frames, expected {meta['n_frames']}")
-            labels = ph.classify(decoded.to_rgb(), lut)
+            labels = accel.planes_to_labels(decoded.y, decoded.u, decoded.v, spec.chroma, lut)
             row.update(decode_backend=decoder, **_estimate(labels, ref_labels, gt, res))
             row["status"] = "ok"
         except Exception as exc:

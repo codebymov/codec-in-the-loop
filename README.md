@@ -43,7 +43,8 @@ under `cache/<experiment>/_rows/`, a re-run continues where the last one stopped
 the CSV is assembled in clip order, so it does not depend on `--workers` or on the
 number of restarts. `--workers N` measures N clips in parallel (4 fit in 16 GB of GPU
 memory; encode speed columns are then taken under load, see `parallel_workers`).
-`--retry-failed` re-runs clips with a failed row, `--fresh` ignores earlier parts,
+`--gpu-mem-mb M` caps each worker's CuPy memory pool (1536 is the smallest tested value
+that fits 1024 px). `--retry-failed` re-runs clips with a failed row, `--fresh` ignores earlier parts,
 `--limit-levels N` uses the first N levels. E0 is always serial. `cache` may be a
 symlink to a larger disk.
 

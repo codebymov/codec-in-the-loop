@@ -60,3 +60,24 @@ def test_cropped_components_match_scipy_on_the_full_frame():
     assert len(areas) == n and areas.sum() == (labels == ph.TARGET).sum()
     assert np.allclose(cent, ref[:, ::-1])
     assert ph.components(labels, ph.GOAL)[0].shape == (0, 2)
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("chroma", ["yuv420p", "yuv444p"])
+def test_gpu_class_maps_equal_the_numpy_reference(chroma):
+    from cil.metrics import palette
+    from cil.metrics import physics as ph
+
+    lut = palette.kinetix_lut()
+    rng = np.random.default_rng(3)
+    colours = np.array(palette.KINETIX.colours, np.uint8)
+    rgb = colours[rng.integers(0, len(colours), (20, 64, 64))]
+    rgb = np.clip(rgb.astype(np.int16) + rng.integers(-12, 13, rgb.shape), 0, 255).astype(np.uint8)
+    assert np.array_equal(accel.classify(rgb, lut), ph.classify(rgb, lut))
+    y, u, v = accel.rgb_to_planes(rgb, chroma, use_gpu=False)
+    reference = ph.classify(accel.planes_to_rgb(y, u, v, chroma, use_gpu=False), lut)
+    assert np.array_equal(accel.planes_to_labels(y, u, v, chroma, lut, use_gpu=False), reference)
+    # The decoded RGB differs between NumPy and CuPy only by float rounding; test_accel
+    # bounds that at one code value, so a few boundary pixels may change class.
+    on_gpu = accel.planes_to_labels(y, u, v, chroma, lut)
+    assert (on_gpu != reference).mean() < 1e-3

@@ -19,6 +19,7 @@ from cil import config, manifest
 from cil.codec import ffmpeg as ff
 from cil.codec import nvcodec as nv
 from cil.codec.spec import CodecError, EncodeSpec, Planes
+from cil.metrics import accel
 from cil.sim import rollout as ro
 from cil.tools import REPO_ROOT
 
@@ -36,6 +37,7 @@ class RunContext:
     checkpoint: Path = REPO_ROOT / "cache" / "checkpoints" / "sfl-1m-envs"
     limit_levels: int | None = None  # first N levels only, for staged scale-up
     workers: int = 1  # clips measured in parallel (E1, E2); E0 is always serial
+    gpu_mem_mb: int | None = None  # cap on each process's CuPy memory pool
     fresh: bool = False  # ignore per-clip parts left by an earlier run
     retry_failed: bool = False  # re-run clips whose part holds a failed row
     failures: list[dict] = field(default_factory=list)
@@ -199,6 +201,7 @@ def _part_is_usable(part: dict, retry_failed: bool) -> bool:
 def _run_part(work, ctx: RunContext, task: dict, part_path: Path) -> dict:
     """Measure one clip and store its rows. Runs in a worker process when workers > 1."""
     local = dataclasses.replace(ctx, failures=[], notes=[])
+    accel.limit_gpu_memory(ctx.gpu_mem_mb)
     t0 = time.perf_counter()
     part = work(local, task)
     part.update(clip_id=task["clip_id"], failures=local.failures)
@@ -291,6 +294,7 @@ def run_clips(ctx: RunContext, tasks: list[dict], work, parts_dir: Path) -> tupl
         ctx.failures.extend(part["failures"])
     summary = {
         "workers": ctx.workers,
+        "gpu_mem_mb_per_worker": ctx.gpu_mem_mb,
         "parts_dir": str(parts_dir),
         "clips_resumed_from_parts": resumed,
         "clips_measured_this_run": len(done) - resumed,

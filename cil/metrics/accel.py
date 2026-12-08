@@ -24,6 +24,16 @@ def _cupy():
         return None
 
 
+def limit_gpu_memory(megabytes: int | None) -> bool:
+    """Cap CuPy's memory pool in this process. The pool otherwise keeps every block it has
+    ever used; with a cap it reuses or frees them first. Results are unaffected."""
+    cp = _cupy()
+    if cp is None or not megabytes:
+        return False
+    cp.get_default_memory_pool().set_limit(size=int(megabytes) << 20)
+    return True
+
+
 def _chunks(n: int):
     return (slice(i, min(i + CHUNK, n)) for i in range(0, n, CHUNK))
 
@@ -74,3 +84,53 @@ def signal_metrics(
         "psnr_rgb": signal.psnr_from_mse(se_rgb / rgb.size),
         "ssim": float(np.mean(ssims)),
     }
+
+
+_GPU_LUT: dict = {}
+
+
+def _lut_on_gpu(cp, lut: np.ndarray):
+    key = id(lut)
+    if key not in _GPU_LUT:
+        _GPU_LUT.clear()
+        _GPU_LUT[key] = (lut, cp.asarray(lut))  # the host table is kept so its id stays unique
+    return _GPU_LUT[key][1]
+
+
+def _classify(xp, rgb, lut):
+    """Same table lookup as cil.metrics.physics.classify, for either array kind."""
+    idx = (rgb[..., 0].astype(xp.uint32) << 16) | (rgb[..., 1].astype(xp.uint32) << 8)
+    return lut[idx | rgb[..., 2]]
+
+
+def classify(rgb: np.ndarray, lut: np.ndarray, use_gpu: bool = True) -> np.ndarray:
+    """Class map of a uint8 RGB clip. Exact table lookup, so both paths give identical maps."""
+    cp = _cupy() if use_gpu else None
+    if cp is None:
+        return _classify(np, rgb, lut)
+    table = _lut_on_gpu(cp, lut)
+    return np.concatenate(
+        [cp.asnumpy(_classify(cp, cp.asarray(rgb[s]), table)) for s in _chunks(len(rgb))]
+    )
+
+
+def planes_to_labels(y, u, v, chroma: str, lut: np.ndarray, use_gpu: bool = True) -> np.ndarray:
+    """Decoded planes -> RGB (bilinear chroma) -> class map, without moving the RGB to the host."""
+    cp = _cupy() if use_gpu else None
+    if cp is None:
+        return _classify(np, colour.planes_to_rgb(y, u, v, chroma), lut)
+    table = _lut_on_gpu(cp, lut)
+    return np.concatenate(
+        [
+            cp.asnumpy(
+                _classify(
+                    cp,
+                    colour.planes_to_rgb(
+                        cp.asarray(y[s]), cp.asarray(u[s]), cp.asarray(v[s]), chroma
+                    ),
+                    table,
+                )
+            )
+            for s in _chunks(len(y))
+        ]
+    )

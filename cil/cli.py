@@ -77,6 +77,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         out_dir=out_dir,
         limit_levels=args.limit_levels,
         workers=args.workers,
+        gpu_mem_mb=args.gpu_mem_mb,
         fresh=args.fresh,
         retry_failed=args.retry_failed,
     )
@@ -172,6 +173,9 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--limit-levels", type=int, help="use only the first N levels")
     p_run.add_argument(
         "--workers", type=int, default=1, help="clips measured in parallel (E1, E2; E0 is serial)"
+    )
+    p_run.add_argument(
+        "--gpu-mem-mb", type=int, help="cap each worker's CuPy memory pool (MiB), to fit more"
     )
     p_run.add_argument(
         "--fresh", action="store_true", help="ignore clips already measured by an earlier run"
