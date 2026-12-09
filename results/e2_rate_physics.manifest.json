@@ -1,0 +1,93 @@
+{
+  "cil_version": "0.1.0.dev0",
+  "config": {
+    "path": "configs/experiments/e2_rate_physics.yaml",
+    "sha256": "375abf261c47f7ba992b0fa2323b59edee741e0281e0533bfb10d9dc96b2d9d1"
+  },
+  "cpu": {
+    "logical_cpus": 20,
+    "machine": "x86_64",
+    "model": "12th Gen Intel(R) Core(TM) i7-12700KF",
+    "simd": [
+      "avx",
+      "avx2",
+      "fma",
+      "sse4_2"
+    ]
+  },
+  "created_utc": "2026-12-09T18:53:11+00:00",
+  "cuda_driver_api": "13.0",
+  "e1_csv": "/home/alimov/codec-in-the-loop/results/e1_rate_quality.csv",
+  "e1_csv_sha256": "f8248a84def41cc8e6321f0c0cc918b88bfbedfbbbb64ca814ae6c08a26d6191",
+  "estimator": {
+    "chroma_upsampling": "bilinear",
+    "contact_gap_px": {
+      "256": 1,
+      "512": 3,
+      "1024": 5
+    },
+    "palette_colours": 21,
+    "scored_entities": "role entities entirely inside the frame"
+  },
+  "execution": {
+    "clips_measured_this_run": 592,
+    "clips_not_measured": [],
+    "clips_resumed_from_parts": 0,
+    "gpu_mem_mb_per_worker": 1536,
+    "parts_dir": "/home/alimov/codec-in-the-loop/cache/e2/_rows/bc4f1c334e9c",
+    "workers": 6
+  },
+  "experiment": "e2_rate_physics",
+  "failures": [],
+  "ffmpeg": {
+    "configuration": "configuration: --prefix=/ffbuild/prefix --pkg-config-flags=--static --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu- --arch=x86_64 --target-os=linux --enable-gpl --enable-version3 --disable-debug --enable-iconv --enable-zlib --enable-libxml2 --enable-libsoxr --enable-openssl --enable-libvmaf --enable-libxcb --enable-xlib --enable-fontconfig --enable-libharfbuzz --enable-libfreetype --enable-libfribidi --enable-lcms2 --enable-vulkan --enable-libshaderc --enable-libdav1d --enable-libvorbis --enable-librav1e --enable-librsvg --enable-libpulse --enable-gmp --enable-lzma --enable-liblcevc-dec --enable-opencl --enable-amf --enable-libaom --enable-avisynth --enable-chromaprint --enable-libdavs2 --enable-libdvdread --enable-libdvdnav --disable-libfdk-aac --enable-ffnvcodec --enable-cuda-llvm --enable-frei0r --enable-libgme --enable-libkvazaar --enable-libaribb24 --enable-libaribcaption --enable-libass --enable-libbluray --enable-libjxl --enable-libmp3lame --enable-libopus --enable-libplacebo --enable-librist --enable-libssh --enable-libtheora --enable-libvpx --enable-libwebp --enable-libzmq --enable-lv2 --enable-libvpl --enable-openal --enable-liboapv --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenh264 --enable-libopenjpeg --enable-libopenmpt --enable-librubberband --disable-schannel --enable-sdl2 --enable-libsnappy --enable-libsrt --enable-libsvtav1 --enable-libtwolame --enable-libuavs3d --enable-libdrm --enable-vaapi --enable-vapoursynth --enable-libvidstab --enable-libvvenc --disable-whisper --enable-libx264 --enable-libx265 --enable-libxavs2 --enable-libxvid --enable-libzimg --disable-libzvbi --extra-cflags=-DLIBTWOLAME_STATIC --extra-cxxflags= --extra-libs='-lgomp -ldl' --extra-ldflags=-pthread --extra-ldexeflags= --cc=x86_64-ffbuild-linux-gnu-gcc --cxx=x86_64-ffbuild-linux-gnu-g++ --ar=x86_64-ffbuild-linux-gnu-gcc-ar --ranlib=x86_64-ffbuild-linux-gnu-gcc-ranlib --nm=x86_64-ffbuild-linux-gnu-gcc-nm --extra-version=20261207",
+    "libraries": [
+      "libavutil      60. 26.104 / 60. 26.104",
+      "libavcodec     62. 28.104 / 62. 28.104",
+      "libavformat    62. 12.104 / 62. 12.104",
+      "libavdevice    62.  3.104 / 62.  3.104",
+      "libavfilter    11. 14.104 / 11. 14.104",
+      "libswscale      9.  5.104 /  9.  5.104",
+      "libswresample   6.  3.104 /  6.  3.104"
+    ],
+    "path": "/home/alimov/codec-in-the-loop/cache/tools/ffmpeg/bin/ffmpeg",
+    "sha256": "ba8d243832f976356ff70bd58c4baa42aaed51cb3e47ce260fc89bd38a857085",
+    "version": "ffmpeg version n8.1.4-4-g49be4137df-20261207 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "git": {
+    "branch": "v0.1",
+    "commit": "2e3c4cae4680d353037e1012aaa1ede7e11d3688",
+    "dirty": true
+  },
+  "gpu": [
+    {
+      "driver_version": "580.196.07",
+      "memory.total": "16311 MiB",
+      "name": "NVIDIA GeForce RTX 5060 Ti",
+      "uuid": "GPU-974a8fed-7b95-bb55-3080-95c3eec7fd3e",
+      "vbios_version": "98.06.1F.00.CF"
+    }
+  ],
+  "grid": "grid_v01",
+  "hardware_backend": "pynvvideocodec",
+  "kernel": "6.8.0-151-generic",
+  "levels_skipped_not_separable": [],
+  "notes": [],
+  "os": "Ubuntu 24.04.5 LTS",
+  "packages": {
+    "PyNvVideoCodec": "2.2.4",
+    "cupy-cuda12x": "14.2.0",
+    "jax": "0.9.0",
+    "jax2d": "1.0.1",
+    "jaxlib": "0.9.0",
+    "kinetix-env": "3.0.2",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pyyaml": "6.0.4",
+    "scipy": "1.18.1"
+  },
+  "python": "3.12.3",
+  "rows": 72224,
+  "schema": 1,
+  "tiny": false
+}

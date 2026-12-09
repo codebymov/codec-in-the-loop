@@ -1,0 +1,1072 @@
+{
+  "rows": 71040,
+  "floor_rows": 1184,
+  "clips": 592,
+  "floor": {
+    "position_error_px": {
+      "n": 1184,
+      "mean": 2.0675877385611,
+      "lo": 1.8108076177180923,
+      "hi": 2.362887895478209
+    },
+    "position_error_rel": {
+      "n": 1184,
+      "mean": 0.004331039018226838,
+      "lo": 0.003460439453341102,
+      "hi": 0.005312304502422539
+    },
+    "velocity_error_rel": {
+      "n": 1184,
+      "mean": 0.0011054237549219061,
+      "lo": 0.0010323080367806595,
+      "hi": 0.0011855891172872595
+    },
+    "contact_timing_error_frames": {
+      "n": 284,
+      "mean": 0.6752487145092779,
+      "lo": 0.6266737228929131,
+      "hi": 0.7211701458752515
+    },
+    "colour_class_error": {
+      "n": 1184,
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0
+    },
+    "entity_miss_rate": {
+      "n": 1184,
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0
+    }
+  },
+  "correlations": [
+    {
+      "x": "vmaf",
+      "y": "position_error_rel",
+      "n": 71040,
+      "spearman": -0.1695346486804856,
+      "reason": null
+    },
+    {
+      "x": "psnr_y",
+      "y": "position_error_rel",
+      "n": 71040,
+      "spearman": -0.07135152835345869,
+      "reason": null
+    },
+    {
+      "x": "ssim",
+      "y": "position_error_rel",
+      "n": 71040,
+      "spearman": -0.08415642956217273,
+      "reason": null
+    }
+  ],
+  "mismatch_cells": {
+    "resolution": 256,
+    "cells": 60,
+    "cells_with_vmaf": 60,
+    "mismatch_cells": [
+      "av1_p4_hq_vbr_bpp0.01_b3g60_yuv420p_256",
+      "av1_p4_hq_vbr_bpp0.01_ippp60_yuv420p_256",
+      "av1_p4_hq_vbr_bpp0.02_b3g60_yuv420p_256",
+      "av1_p4_hq_vbr_bpp0.02_ippp60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.01_b3g60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.01_b3g60_yuv444p_256",
+      "h264_p4_hq_vbr_bpp0.01_ippp60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.02_b3g60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.02_b3g60_yuv444p_256",
+      "h264_p4_hq_vbr_bpp0.02_ippp60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.02_ippp60_yuv444p_256",
+      "h264_p4_hq_vbr_bpp0.05_b3g60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.05_b3g60_yuv444p_256",
+      "h264_p4_hq_vbr_bpp0.05_ippp60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.05_ippp60_yuv444p_256",
+      "h264_p4_hq_vbr_bpp0.1_b3g60_yuv444p_256",
+      "h264_p4_hq_vbr_bpp0.2_ippp60_yuv420p_256",
+      "h264_p4_hq_vbr_bpp0.2_ippp60_yuv444p_256",
+      "hevc_p4_hq_vbr_bpp0.01_b3g60_yuv420p_256",
+      "hevc_p4_hq_vbr_bpp0.01_b3g60_yuv444p_256",
+      "hevc_p4_hq_vbr_bpp0.01_ippp60_yuv420p_256",
+      "hevc_p4_hq_vbr_bpp0.01_ippp60_yuv444p_256",
+      "hevc_p4_hq_vbr_bpp0.02_b3g60_yuv420p_256",
+      "hevc_p4_hq_vbr_bpp0.02_b3g60_yuv444p_256",
+      "hevc_p4_hq_vbr_bpp0.02_ippp60_yuv420p_256",
+      "hevc_p4_hq_vbr_bpp0.02_ippp60_yuv444p_256",
+      "hevc_p4_hq_vbr_bpp0.05_b3g60_yuv420p_256",
+      "hevc_p4_hq_vbr_bpp0.05_b3g60_yuv444p_256",
+      "hevc_p4_hq_vbr_bpp0.05_ippp60_yuv444p_256"
+    ],
+    "share": 0.48333333333333334,
+    "reason": null
+  },
+  "chroma_contrast": [
+    {
+      "resolution": 256,
+      "bpp": 0.01,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.02871565350424326,
+        "lo": 0.027460724698655545,
+        "hi": 0.030221491567404214
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 0.03116852332501747,
+        "lo": 0.02925513773301239,
+        "hi": 0.03337569547148917
+      },
+      "differ": false
+    },
+    {
+      "resolution": 256,
+      "bpp": 0.02,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.007992747442326921,
+        "lo": 0.007490525025657454,
+        "hi": 0.008627256735058441
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 0.004911271812676043,
+        "lo": 0.004391564194609682,
+        "hi": 0.005496672291011987
+      },
+      "differ": true
+    },
+    {
+      "resolution": 256,
+      "bpp": 0.05,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.0042110634974943115,
+        "lo": 0.0039848321581408596,
+        "hi": 0.004448533551310069
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 0.00047489026696968513,
+        "lo": 0.0003911618451718397,
+        "hi": 0.0005818517373672429
+      },
+      "differ": true
+    },
+    {
+      "resolution": 256,
+      "bpp": 0.1,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.004018554688289558,
+        "lo": 0.003783910819923414,
+        "hi": 0.004247291640506285
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 1.5041873268696237e-05,
+        "lo": 1.3208961747335699e-05,
+        "hi": 1.7165100841787756e-05
+      },
+      "differ": true
+    },
+    {
+      "resolution": 256,
+      "bpp": 0.2,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.0040061353263508605,
+        "lo": 0.0037692999122636746,
+        "hi": 0.004241439877317706
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 1.967421625018443e-06,
+        "lo": 1.694917318069033e-06,
+        "hi": 2.2679323408384643e-06
+      },
+      "differ": true
+    },
+    {
+      "resolution": 256,
+      "bpp": 0.4,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.004008795623750042,
+        "lo": 0.003771171860769189,
+        "hi": 0.004246296855340045
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 5.003863342970293e-07,
+        "lo": 3.746924321111062e-07,
+        "hi": 6.388472189939759e-07
+      },
+      "differ": true
+    },
+    {
+      "resolution": 1024,
+      "bpp": 0.01,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.0008810541310135765,
+        "lo": 0.0007892562347373539,
+        "hi": 0.0010003422862764697
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 0.0007039633788898604,
+        "lo": 0.0005989972925562302,
+        "hi": 0.0008360101022913913
+      },
+      "differ": false
+    },
+    {
+      "resolution": 1024,
+      "bpp": 0.02,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.00037880859989175276,
+        "lo": 0.00036928484255568993,
+        "hi": 0.00038891809774017227
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 7.66647720495699e-05,
+        "lo": 6.661631430344529e-05,
+        "hi": 8.838955493338306e-05
+      },
+      "differ": true
+    },
+    {
+      "resolution": 1024,
+      "bpp": 0.05,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.0003591562693626242,
+        "lo": 0.0003481694135580887,
+        "hi": 0.00037001206455926513
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 8.834091877641617e-06,
+        "lo": 7.868337090320831e-06,
+        "hi": 9.815089279098319e-06
+      },
+      "differ": true
+    },
+    {
+      "resolution": 1024,
+      "bpp": 0.1,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.000359351817451752,
+        "lo": 0.000347959286591507,
+        "hi": 0.00037042504429849734
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 1.5325779488494713e-06,
+        "lo": 1.289023138126509e-06,
+        "hi": 1.7856492087656753e-06
+      },
+      "differ": true
+    },
+    {
+      "resolution": 1024,
+      "bpp": 0.2,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.0003607526613711724,
+        "lo": 0.00034935149116479305,
+        "hi": 0.0003719783734927548
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 6.505217229569943e-09,
+        "lo": 3.897274711677476e-09,
+        "hi": 9.684708627313314e-09
+      },
+      "differ": true
+    },
+    {
+      "resolution": 1024,
+      "bpp": 0.4,
+      "yuv420p": {
+        "n": 592,
+        "mean": 0.0003688857897093492,
+        "lo": 0.0003570400273532595,
+        "hi": 0.0003804623614946896
+      },
+      "yuv444p": {
+        "n": 592,
+        "mean": 3.019776469843009e-10,
+        "lo": 1.5979261164853115e-10,
+        "hi": 4.893629205563675e-10
+      },
+      "differ": true
+    }
+  ],
+  "degradation_order": [
+    {
+      "codec": "av1",
+      "gop_type": "b_frames",
+      "chroma": "yuv420p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.2000268813847774,
+          1.2009100497490093,
+          1.2019472586428468,
+          1.2042534190144334,
+          1.208921524953478,
+          1.4065963624284685
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.110544634896177,
+          1.1138151483852228,
+          1.1197642822902132,
+          1.2396814836724062,
+          2.1086995887482316,
+          3.1030160874089634
+        ],
+        "first_degraded_step": 4,
+        "first_degraded_bpp": 0.02
+      }
+    },
+    {
+      "codec": "av1",
+      "gop_type": "b_frames",
+      "chroma": "yuv420p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.008788146945732,
+          1.008537584834126,
+          1.008611294038042,
+          1.0089956949711003,
+          1.0110455044671864,
+          1.0126588364657336
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0067121036389177,
+          1.00708315572568,
+          1.0066673055203672,
+          1.0069346560207566,
+          1.0082723556200743,
+          1.033713475086353
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "av1",
+      "gop_type": "ippp",
+      "chroma": "yuv420p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.2001662967453572,
+          1.200354418240206,
+          1.2000265385712456,
+          1.2035616587413855,
+          1.2227737397655785,
+          1.403264090331031
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.121006650830561,
+          1.1238445263908137,
+          1.130802036207776,
+          1.3061875564165035,
+          2.4322018575434994,
+          2.7586606449643933
+        ],
+        "first_degraded_step": 4,
+        "first_degraded_bpp": 0.02
+      }
+    },
+    {
+      "codec": "av1",
+      "gop_type": "ippp",
+      "chroma": "yuv420p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.009714990686218,
+          1.0095562341351514,
+          1.0097900268907452,
+          1.0102711068606018,
+          1.012022368420034,
+          1.0334066665006287
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.008470199998699,
+          1.0077746587966099,
+          1.0083117036049638,
+          1.0088804380340426,
+          1.0108024223274428,
+          1.0337420893762188
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "b_frames",
+      "chroma": "yuv420p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.1969606204927836,
+          1.1989954099756486,
+          1.1993448978371672,
+          1.1914331330026564,
+          1.1667796367571552,
+          1.2221936605775054
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.1024274850535083,
+          1.1162761878933511,
+          1.1210206436164871,
+          1.4505680113065593,
+          2.5493668337265047,
+          2.913152112051192
+        ],
+        "first_degraded_step": 4,
+        "first_degraded_bpp": 0.02
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "b_frames",
+      "chroma": "yuv420p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0043372282611507,
+          1.003806279815632,
+          1.0033780907690921,
+          1.0015678437756188,
+          0.9822144757854833,
+          0.9301792828102403
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.006725336943287,
+          1.0065222666171243,
+          1.0073365178051252,
+          1.0084888374911034,
+          1.0125757074300175,
+          1.0665124174673075
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "b_frames",
+      "chroma": "yuv444p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          0.9999992431211605,
+          1.0000211760560893,
+          1.0002047752012035,
+          0.9999268030184967,
+          0.9952982888563319,
+          1.0981066754450366
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          0.9999998171217815,
+          1.0000698583093788,
+          1.002745939490238,
+          1.0176719412101602,
+          1.3333698831606915,
+          2.085066747232771
+        ],
+        "first_degraded_step": 5,
+        "first_degraded_bpp": 0.01
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "b_frames",
+      "chroma": "yuv444p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0,
+          0.9999922416477933,
+          0.9999121296773694,
+          0.9944473544432912,
+          0.9639267678703265
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0,
+          1.000627182657808,
+          1.0003144480538966,
+          1.0051654119635252,
+          1.051244163168305
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "ippp",
+      "chroma": "yuv420p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.1977611144627567,
+          1.1985226115993222,
+          1.2000802453919237,
+          1.195575405608207,
+          1.1880870483731567,
+          1.2303402300899997
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.100820025322961,
+          1.1104598993255461,
+          1.1150336788980197,
+          1.2186548808341517,
+          1.6267776786325023,
+          3.0534134446611327
+        ],
+        "first_degraded_step": 5,
+        "first_degraded_bpp": 0.01
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "ippp",
+      "chroma": "yuv420p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0053433820738127,
+          1.0045534675716512,
+          1.004418859603799,
+          1.0042035664698483,
+          1.00269552082599,
+          0.9990308909952614
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0060098831691788,
+          1.0058023764992061,
+          1.0068099464625937,
+          1.0077442756062602,
+          1.0161522823854214,
+          1.0579677087901276
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "ippp",
+      "chroma": "yuv444p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0000266867461345,
+          1.0003121652034894,
+          0.999605510655027,
+          0.9949956588893982,
+          1.1058412191341287
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0006861790228618,
+          1.0021373209225164,
+          1.0347992263696035,
+          1.1314125816043794,
+          2.2502489442062554
+        ],
+        "first_degraded_step": 5,
+        "first_degraded_bpp": 0.01
+      }
+    },
+    {
+      "codec": "h264",
+      "gop_type": "ippp",
+      "chroma": "yuv444p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0,
+          0.9999914345018258,
+          1.000019024622116,
+          0.9996238162532339,
+          1.0055382722832598
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0,
+          1.0006302937392175,
+          1.0000709163600612,
+          1.002848045516203,
+          1.0179312413942305
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "b_frames",
+      "chroma": "yuv420p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.199577213861487,
+          1.2005864075261259,
+          1.2000396595652811,
+          1.1937056362104101,
+          1.175225582378632,
+          1.2262278158917863
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.1121594418015677,
+          1.1142142468725529,
+          1.138281492300128,
+          1.3009392231525334,
+          2.0672005839493988,
+          2.9544397551446773
+        ],
+        "first_degraded_step": 4,
+        "first_degraded_bpp": 0.02
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "b_frames",
+      "chroma": "yuv420p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0047361211410966,
+          1.0039638651730685,
+          1.0032000693630745,
+          1.0022415997279366,
+          0.9885501842381996,
+          0.9583190150027707
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0061442485369634,
+          1.0071824365557875,
+          1.0071778737430264,
+          1.0081000563688636,
+          1.0098435328962452,
+          1.0473314217980723
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "b_frames",
+      "chroma": "yuv444p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.00000220069878,
+          1.0000068460157212,
+          1.0000870491465168,
+          0.9995006113724992,
+          1.040618143676961,
+          1.3298556185039727
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0001228152805026,
+          1.0000398036468512,
+          1.0004554126435001,
+          1.01385422483349,
+          1.3521452530260623,
+          2.1745163920569093
+        ],
+        "first_degraded_step": 5,
+        "first_degraded_bpp": 0.01
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "b_frames",
+      "chroma": "yuv444p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.000000030654023,
+          0.9999805665514853,
+          0.999976804807306,
+          0.9986548780848917,
+          1.0244609753165186
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          0.9999978426556737,
+          1.000003476005415,
+          1.000105798394337,
+          1.0045598633534503,
+          1.0412609769482735
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "ippp",
+      "chroma": "yuv420p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.1973980886201774,
+          1.1988079911772296,
+          1.200873879350813,
+          1.2004416106198623,
+          1.1988179798668501,
+          1.2498757857422749
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.105339282362852,
+          1.1070364147698013,
+          1.11479055707077,
+          1.2019062491176509,
+          1.5550765646363256,
+          3.0969489009578473
+        ],
+        "first_degraded_step": 5,
+        "first_degraded_bpp": 0.01
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "ippp",
+      "chroma": "yuv420p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0061514667032574,
+          1.0050054869565772,
+          1.004547540535501,
+          1.0045783718835513,
+          1.0016042314405498,
+          1.0091485816914367
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0056867681255963,
+          1.0066041754414663,
+          1.0070935412246889,
+          1.0079395903293353,
+          1.0194456898250208,
+          1.036242867617945
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "ippp",
+      "chroma": "yuv444p",
+      "resolution": 256,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0000222676959116,
+          1.0000121738320589,
+          0.9999467886367033,
+          0.9997957805699503,
+          1.038802571697364,
+          1.3456386469127182
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0000258185573396,
+          0.9999318542291921,
+          1.001068766047095,
+          1.011468119350392,
+          1.1987827877667656,
+          2.451883495248086
+        ],
+        "first_degraded_step": 5,
+        "first_degraded_bpp": 0.01
+      }
+    },
+    {
+      "codec": "hevc",
+      "gop_type": "ippp",
+      "chroma": "yuv444p",
+      "resolution": 1024,
+      "bpp_steps": [
+        0.4,
+        0.2,
+        0.1,
+        0.05,
+        0.02,
+        0.01
+      ],
+      "position_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          0.9999983228818873,
+          1.0000382499805478,
+          1.000091967496734,
+          1.0005798872959089,
+          1.0508114824251733
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      },
+      "velocity_error_rel": {
+        "ratio_to_floor": [
+          1.0,
+          1.0000042975738097,
+          1.0000700203623174,
+          1.000365464066079,
+          1.0026588391737583,
+          1.0349464638383585
+        ],
+        "first_degraded_step": null,
+        "first_degraded_bpp": null
+      }
+    }
+  ]
+}
