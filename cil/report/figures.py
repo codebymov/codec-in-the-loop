@@ -11,6 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 
 from cil.report import analysis  # noqa: E402
 
@@ -43,7 +44,8 @@ def _empty(ax, message: str) -> None:
 def vmaf_vs_physics(joined: list[dict], path: Path, note: str = "") -> Path:
     """Position error against VMAF and against PSNR-Y, one point per cell and clip."""
     resolutions = sorted({r["width"] for r in joined})
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
+    counts: dict = {}
     for ax, (metric, label) in zip(
         axes, [("vmaf", "VMAF"), ("psnr_y", "PSNR-Y (dB)")], strict=True
     ):
@@ -60,20 +62,24 @@ def vmaf_vs_physics(joined: list[dict], path: Path, note: str = "") -> Path:
             ]
             if pts:
                 x, y = zip(*pts, strict=True)
+                # Many thousands of points: small and translucent, so density stays readable
+                # and one resolution does not paint over the other.
+                dense = len(pts) > 2000
                 ax.scatter(
                     x,
                     y,
-                    s=22,
+                    s=5 if dense else 22,
                     c=colour,
                     marker=marker,
-                    edgecolors="white",
-                    linewidths=0.6,
-                    label=f"{res} px (n = {len(pts)})",
+                    alpha=0.25 if dense else 1.0,
+                    edgecolors="none" if dense else "white",
+                    linewidths=0 if dense else 0.6,
+                    rasterized=True,
                 )
+                counts[res] = len(pts)
                 drawn += len(pts)
         if drawn:
             ax.set_yscale("log")
-            ax.legend(frameon=False, fontsize=8, labelcolor=INK2)
         else:
             _empty(ax, f"no {label} values in this run")
     fig.suptitle(
@@ -83,7 +89,26 @@ def vmaf_vs_physics(joined: list[dict], path: Path, note: str = "") -> Path:
         x=0.01,
         ha="left",
     )
-    fig.tight_layout()
+    # One legend for both panels, outside the plot area so it cannot cover points.
+    handles = [
+        Line2D([], [], color=c, marker=m, linestyle="", markersize=6, label=f"{res} px")
+        for (c, m), res in zip(SERIES, resolutions, strict=False)
+        if res in counts
+    ]
+    if handles:
+        n = sum(counts.values())
+        fig.legend(
+            handles=handles,
+            title=f"one point per cell and clip (n = {n:,})",
+            title_fontsize=8,
+            loc="upper right",
+            bbox_to_anchor=(0.995, 1.0),
+            ncols=len(handles),
+            frameon=False,
+            fontsize=8,
+            labelcolor=INK2,
+        )
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)

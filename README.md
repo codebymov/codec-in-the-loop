@@ -73,9 +73,81 @@ with `status = failed` and its error, and is listed in the manifest.
 - **Floor.** `colour_class_error` uses the classification of the lossless frame as
   reference, so its floor is zero and no ratio to the floor is reported for it.
 
-## Status (v0.1 in progress)
+## Results (v0.1: E1 and E2 on `grid_v01`)
 
-Run so far: tiny grids only (one level). Nothing is in `results/` yet.
+One machine: RTX 5060 Ti, driver 580.196.07, FFmpeg n8.1.4, NVENC through
+PyNvVideoCodec 2.2.4. 592 clips (74 levels x 4 rollouts x random and teacher
+policy, 256 frames at 30 fps). 120 of 144 cells ran; the 24 AV1 4:4:4 cells were
+dropped by the capability probe. E1 has 71,040 rows and E2 72,224, none failed.
+Everything below is read from the files in `results/`; intervals are 95 %
+bootstrap intervals over clips. Hypothesis statuses in `HYPOTHESES.md` have not
+been set yet. **E0 has not been run**, so H0 and H1 are untested.
+
+**The rate grid did not take effect as designed.** With VBR at preset P4 the
+encoders do not spend the bits this content is offered: at 1024 px the actual
+rate stays below about 0.03 bpp for every target up to 0.40, and at 256 px below
+about 0.10. Quality is near-lossless in most cells (median VMAF 97.6, where an
+identical clip scores about 99). Per-clip rate-quality curves are therefore
+often not monotonic, and BD-rate is undefined for those clips; `e1_bd_rate.csv`
+gives the count for every comparison.
+
+**H2, AV1 against HEVC (BD-rate on PSNR-Y, 4:2:0).**
+
+| GOP, resolution | BD-rate | 95 % interval | clips with a defined curve |
+|---|---|---|---|
+| IPPP, 256 px | -29.5 % | -30.4 to -28.5 | 404 of 592 |
+| B-frames, 256 px | -18.2 % | -19.2 to -17.2 | 388 |
+| B-frames, 1024 px | -11.1 % | -12.7 to -9.7 | 374 |
+| IPPP, 1024 px | -1.8 % | -6.0 to +2.8 | 172 |
+
+**H2, B-frames against IPPP.** Between -13.4 % (HEVC 4:2:0, 256 px) and +20.8 %
+(H.264 4:4:4, 1024 px). The predicted -15 % is not reached in any of the ten
+conditions; six are worse than -5 %.
+
+**H3, VMAF and physics.** Spearman correlation with relative position error is
+-0.170 for VMAF, -0.071 for PSNR-Y and -0.084 for SSIM (n = 71,040): all weak,
+and VMAF is the strongest, not the weakest. 29 of the 60 cells at 256 px have
+mean VMAF >= 80 while colour-class error exceeds 1 % or contact timing error
+exceeds one frame. 11 of them meet the colour criterion; the other 18 meet only
+the contact criterion, which is not monotonic in bitrate and should be read with
+care.
+
+**H4, chroma subsampling.** At 256 px, 4:2:0 misclassifies more entity pixels
+than 4:4:4 at five of six target rates (0.40 % against 0.0015 % at 0.10 bpp) and
+stays at 0.40 % however many bits are offered; at 0.01 bpp the two do not differ
+(2.9 % and 3.1 %). At 1024 px both are below 0.1 %, though the intervals still
+separate at five of six rates (0.036 % against about zero). 4:2:0 at 256 px also
+holds position error at 1.2 times its floor at every rate.
+
+![Colour-class error for 4:2:0 and 4:4:4](results/fig_chroma_colour_error.png)
+
+**H5, velocity against position.** Not decided by this grid. With all clips,
+velocity error crosses twice its floor at 256 px (at 0.02 or 0.01 bpp) and
+position error never does. That crossing comes from one level, see below.
+Without it, velocity error rises to 1.3 to 1.7 times its floor at 0.01 bpp and
+position error to 1.1 to 1.4 times: velocity degrades more, but neither reaches
+the registered factor of two. At 1024 px neither moves.
+
+![Position error against VMAF and PSNR-Y](results/fig_vmaf_vs_physics.png)
+
+### Known problems with these results
+
+- **Level filter at 256 px.** `separable_only` is decided on the 1024 px lossless
+  frame. Three levels (`l/h5_flappy_bird`, `l/hard_cartpole_thrust`,
+  `l/hard_cartpole_wheels`) pass there but merge same-role entities at 256 px.
+  On `l/h5_flappy_bird` the estimator is then wrong by 52 px on lossless frames;
+  its 480 rows are the band at 0.2 in the figure above. They are still in the
+  CSV. Excluding them changes the correlations by 0.002 and the mismatch share
+  not at all, but removes the H5 crossing.
+- **Encode speed.** `encode_fps` and `encode_latency_ms_p50` were measured with
+  four clips sharing the GPU (`parallel_workers`); they are not idle-GPU figures.
+- **Provenance.** Both manifests record commit `2e3c4ca` with uncommitted
+  changes present. The first 40 E1 clips ran at `238a7b5`; later E1 clips ran
+  while E2 code was being edited. The E1 measurement path was not changed by
+  those edits, but there is no single commit for all E1 rows.
+- **VMAF** is CPU libvmaf, not the CUDA build named in the config.
+
+## Status
 
 - Hardware encode goes through NVIDIA's `PyNvVideoCodec` by default
   (`--hw-backend pynvvideocodec`); `--hw-backend ffmpeg` uses FFmpeg's NVENC
