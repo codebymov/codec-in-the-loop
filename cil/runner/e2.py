@@ -45,12 +45,14 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
         gt = tr.ground_truth(truth, meta, res)
         ref_labels = accel.classify(ro.load_frames(clip_dir, res), lut)
         reference[res] = (gt, ref_labels)
-    # Level filter, decided on lossless frames at the largest resolution in the grid.
-    gt_top, labels_top = reference[max(reference)]
-    if ctx.cfg["estimator"]["level_filter"] == "separable_only" and not tr.is_separable(
-        labels_top[0], gt_top
-    ):
-        return {"rows": [], "skipped_level": meta["level"]}
+    # Level filter, decided on the lossless frame at each resolution: a level whose
+    # same-role entities merge at 256 px but not at 1024 px loses only its 256 px rows.
+    skipped = []
+    if ctx.cfg["estimator"]["level_filter"] == "separable_only":
+        for res, (gt, ref_labels) in list(reference.items()):
+            if not tr.is_separable(ref_labels[0], gt):
+                skipped.append({"clip_id": clip_id, "level": meta["level"], "resolution": res})
+                del reference[res]
     for res, (gt, ref_labels) in reference.items():
         # Floor: the same estimator on the uncompressed frames.
         rows.append(
@@ -66,6 +68,8 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
         )
     for r in clip_rows:
         res = int(r["width"])
+        if res not in reference:
+            continue
         gt, ref_labels = reference[res]
         spec = EncodeSpec(
             codec=r["codec"],
@@ -100,7 +104,7 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
             row["error"] = " ".join(str(exc).split())[:300]
             ctx.fail(f"{spec.key} {clip_id}", exc)
         rows.append(row)
-    return {"rows": rows, "skipped_level": None}
+    return {"rows": rows, "skipped": skipped}
 
 
 def run(ctx: common.RunContext) -> int:
@@ -124,7 +128,10 @@ def run(ctx: common.RunContext) -> int:
     parts_dir = ctx.path("cache/e2/") / "_rows" / run_id
     parts, summary = common.run_clips(ctx, tasks, measure_clip, parts_dir)
     rows = [row for part in parts for row in part["rows"]]
-    skipped_levels = [p["skipped_level"] for p in parts if p["skipped_level"]]
+    skipped = [x for p in parts for x in p.get("skipped", [])]
+    by_level: dict[str, set] = {}
+    for x in skipped:
+        by_level.setdefault(x["level"], set()).add(x["resolution"])
 
     csv_path = common.write_csv(ctx.path(ctx.cfg["output"]["csv"]), rows)
     ctx.write_manifest(
@@ -134,7 +141,9 @@ def run(ctx: common.RunContext) -> int:
         e1_csv_sha256=e1_digest,
         rows=len(rows),
         execution=summary,
-        levels_skipped_not_separable=sorted(set(skipped_levels)),
+        level_filter="separable_only, decided per resolution on the lossless frame at t = 0",
+        resolutions_skipped_not_separable={k: sorted(v) for k, v in sorted(by_level.items())},
+        clip_resolutions_skipped=len(skipped),
         estimator={
             "palette_colours": len(palette.KINETIX.colours),
             "chroma_upsampling": "bilinear",
