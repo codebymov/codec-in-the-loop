@@ -1,5 +1,6 @@
 {
   "cil_version": "0.1.0.dev0",
+  "clip_resolutions_skipped": 24,
   "config": {
     "path": "configs/experiments/e2_rate_physics.yaml",
     "sha256": "375abf261c47f7ba992b0fa2323b59edee741e0281e0533bfb10d9dc96b2d9d1"
@@ -15,7 +16,7 @@
       "sse4_2"
     ]
   },
-  "created_utc": "2026-12-09T18:53:11+00:00",
+  "created_utc": "2026-12-10T02:51:14+00:00",
   "cuda_driver_api": "13.0",
   "e1_csv": "/home/alimov/codec-in-the-loop/results/e1_rate_quality.csv",
   "e1_csv_sha256": "f8248a84def41cc8e6321f0c0cc918b88bfbedfbbbb64ca814ae6c08a26d6191",
@@ -30,9 +31,9 @@
     "scored_entities": "role entities entirely inside the frame"
   },
   "execution": {
-    "clips_measured_this_run": 592,
+    "clips_measured_this_run": 24,
     "clips_not_measured": [],
-    "clips_resumed_from_parts": 0,
+    "clips_resumed_from_parts": 568,
     "gpu_mem_mb_per_worker": 1536,
     "parts_dir": "/home/alimov/codec-in-the-loop/cache/e2/_rows/bc4f1c334e9c",
     "workers": 6
@@ -56,7 +57,7 @@
   },
   "git": {
     "branch": "v0.1",
-    "commit": "2e3c4cae4680d353037e1012aaa1ede7e11d3688",
+    "commit": "31f235beaead1a43bf7ea707061cf82c01cd623f",
     "dirty": true
   },
   "gpu": [
@@ -71,7 +72,7 @@
   "grid": "grid_v01",
   "hardware_backend": "pynvvideocodec",
   "kernel": "6.8.0-151-generic",
-  "levels_skipped_not_separable": [],
+  "level_filter": "separable_only, decided per resolution on the lossless frame at t = 0",
   "notes": [],
   "os": "Ubuntu 24.04.5 LTS",
   "packages": {
@@ -87,7 +88,18 @@
     "scipy": "1.18.1"
   },
   "python": "3.12.3",
-  "rows": 72224,
+  "resolutions_skipped_not_separable": {
+    "l/h5_flappy_bird": [
+      256
+    ],
+    "l/hard_cartpole_thrust": [
+      256
+    ],
+    "l/hard_cartpole_wheels": [
+      256
+    ]
+  },
+  "rows": 70760,
   "schema": 1,
   "tiny": false
 }
