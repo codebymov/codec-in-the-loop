@@ -313,11 +313,23 @@ def degradation_order(joined: list[dict], spec: dict, threshold: float) -> list[
         key = (r["codec"], r["gop_type"], r["chroma"], r["width"])
         for m in spec["metrics"]:
             series[key][r[axis]][m].append(r[f"{m}_ratio"])
+        series[key][r[axis]]["entity_miss_rate"].append(r["entity_miss_rate"])
     out = []
     for key, by_bpp in sorted(series.items()):
         steps = sorted(by_bpp, reverse=not by_qp)
         entry = dict(zip(["codec", "gop_type", "chroma", "resolution"], key, strict=True))
         entry[f"{axis}_steps"] = steps
+        # Errors are averaged over the entities that were found, so a ratio is
+        # only comparable across steps while the miss rate stays the same.
+        entry["rows"] = [len(by_bpp[s]["entity_miss_rate"]) for s in steps]
+        entry["entity_miss_rate"] = [
+            float(
+                np.mean(
+                    [x for x in by_bpp[s]["entity_miss_rate"] if math.isfinite(x)] or [math.nan]
+                )
+            )
+            for s in steps
+        ]
         for m in spec["metrics"]:
             ratios = []
             for bpp in steps:

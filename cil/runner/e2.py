@@ -95,6 +95,12 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
         }
         path = Path(task["bitstream_dir"]) / spec.key / f"{clip_id}{common.extension(spec)}"
         try:
+            # The bitstream must be the one E1 measured, not a later overwrite.
+            if r.get("bitstream_bytes") and path.stat().st_size != int(r["bitstream_bytes"]):
+                raise CodecError(
+                    f"bitstream is {path.stat().st_size} bytes, E1 measured "
+                    f"{r['bitstream_bytes']}: re-run E1 for this clip"
+                )
             decoded, decoder = common.decode_for_metrics(path, spec)
             if len(decoded) != meta["n_frames"]:
                 raise CodecError(f"decoded {len(decoded)} frames, expected {meta['n_frames']}")

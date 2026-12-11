@@ -110,9 +110,13 @@ conditions; six are worse than -5 %.
 -0.165 for VMAF, -0.063 for PSNR-Y and -0.076 for SSIM (n = 69,600): all weak,
 and VMAF is the strongest, not the weakest. 29 of the 60 cells at 256 px have
 mean VMAF >= 80 while colour-class error exceeds 1 % or contact timing error
-exceeds one frame. 11 of them meet the colour criterion; the other 18 meet only
-the contact criterion, which is not monotonic in bitrate and should be read with
-care.
+exceeds one frame. 10 of them meet the colour criterion (and the contact one);
+the other 19 meet only the contact criterion, which is not monotonic in bitrate
+and should be read with care. Contact timing is defined only where the simulator
+and the estimator both see a contact: 137 to 142 of 568 clips in those 19 cells.
+On lossless 256 px frames the timing error is already 0.75 frames (142 clips),
+and the share of episodes without a simulator contact in which the estimator
+still detects one rises from 1.4 % on lossless frames to 16.8 % on coded ones.
 
 **H4, chroma subsampling.** At 256 px, 4:2:0 misclassifies more entity pixels
 than 4:4:4 at five of six target rates (0.41 % against 0.0015 % at 0.10 bpp) and
@@ -206,6 +210,10 @@ Limits of this run:
   single-process, multi-decoder variant has not been measured.
 - The timed copy on the round-trip path can include time spent waiting for the
   decoder, which is why the two H1 estimates differ.
+- `latency_ms_p50` and `latency_ms_p99` are intervals between completed frames
+  over each stream's whole measured span, not per-frame decode latency, and
+  cover a different window from the throughput. With one stream every backend
+  measured the same 8,128 frames.
 - In the fastest cells the measured window is under half a second, so
   utilisation and power there rest on about four `nvidia-smi` samples.
 - X2: the single-thread AVX2 NV12-to-RGB kernel runs at about 4,400 megapixels

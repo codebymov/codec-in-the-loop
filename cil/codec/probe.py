@@ -13,7 +13,8 @@ def probe_specs(
     """Split ``specs`` into supported ones and a log of dropped ones.
 
     Support does not depend on the bitrate, so one probe is run per distinct
-    (codec, preset, tune, rate control, GOP, chroma, resolution).
+    (codec, preset, tune, rate control, GOP, chroma, resolution). A constant
+    QP can be out of range on its own, so every QP is probed.
     """
     verdicts: dict[tuple, str | None] = {}
     kept, dropped = [], []
@@ -29,6 +30,7 @@ def probe_specs(
             spec.chroma,
             spec.width,
             spec.height,
+            spec.qp,
         )
         if k not in verdicts:
             verdicts[k] = probe(spec)

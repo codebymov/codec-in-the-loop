@@ -135,6 +135,14 @@ def _cmd_report(args: argparse.Namespace) -> int:
         print(f"{e2_csv} not found: E2 summaries and figures skipped")
         return 0
     e2_rows = common.read_csv(e2_csv)
+    # E2 must have been measured from this E1 CSV, or the join mixes two runs.
+    e2_manifest = out_path(e2_cfg["output"]["manifest"])
+    if e2_manifest.exists():
+        import hashlib
+
+        measured_from = json.loads(e2_manifest.read_text()).get("e1_csv_sha256")
+        if measured_from and measured_from != hashlib.sha256(e1_csv.read_bytes()).hexdigest():
+            raise SystemExit(f"{e2_csv} was not measured from {e1_csv}: re-run E2")
     summary = analysis.e2_analysis(e1_rows, e2_rows, e2_cfg)
     out = e2_csv.with_name("e2_analysis.json")
     out.write_text(json.dumps(summary, indent=2) + "\n")
