@@ -15,7 +15,7 @@ class EncodeSpec:
     width: int
     height: int
     fps: float
-    bpp: float
+    bpp: float | None  # target rate; None when the rate is set by a constant QP
     preset: str = "p4"
     tune: str = "hq"
     rate_control: str = "vbr"
@@ -23,9 +23,18 @@ class EncodeSpec:
     gop_length: int = 60
     b_frames: int = 0
     chroma: str = "yuv420p"
+    qp: int | None = None  # constant QP for I, P and B frames (rate_control "constqp")
+
+    def __post_init__(self) -> None:
+        if (self.rate_control == "constqp") != (self.qp is not None):
+            raise ValueError("qp is required with constqp and not allowed otherwise")
+        if self.qp is None and self.bpp is None:
+            raise ValueError("a target bpp is required unless the rate control is constqp")
 
     @property
     def bitrate(self) -> int:
+        if self.bpp is None:
+            raise CodecError(f"{self.key}: no target bitrate under constant QP")
         return config.bitrate(self.bpp, self.width, self.height, self.fps)
 
     @property
@@ -35,8 +44,9 @@ class EncodeSpec:
             "intra_only": "intra",
             "b_frames": f"b{self.b_frames}g{self.gop_length}",
         }[self.gop_type]
+        rate = f"qp{self.qp}" if self.qp is not None else f"bpp{self.bpp:g}"
         return (
-            f"{self.codec}_{self.preset}_{self.tune}_{self.rate_control}_bpp{self.bpp:g}_"
+            f"{self.codec}_{self.preset}_{self.tune}_{self.rate_control}_{rate}_"
             f"{gop}_{self.chroma}_{self.width}"
         )
 
@@ -45,14 +55,15 @@ class EncodeSpec:
 
     @classmethod
     def from_cell(cls, cell: dict, fps: float, rate_control: str = "vbr") -> EncodeSpec:
-        """Build from a grid cell with keys codec, preset, tune, bpp, gop, chroma, resolution."""
+        """Build from a grid cell: codec, preset, tune, bpp or qp, gop, chroma, resolution."""
         gop = cell["gop"]
         return cls(
             codec=cell["codec"],
             width=cell["resolution"],
             height=cell["resolution"],
             fps=fps,
-            bpp=cell["bpp"],
+            bpp=cell.get("bpp"),
+            qp=cell.get("qp"),
             preset=cell.get("preset", "p4"),
             tune=cell.get("tune", "hq"),
             rate_control=cell.get("rate_control", rate_control),

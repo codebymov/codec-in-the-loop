@@ -45,7 +45,9 @@ number of restarts. `--workers N` measures N clips in parallel (4 fit in 16 GB o
 memory; encode speed columns are then taken under load, see `parallel_workers`).
 `--gpu-mem-mb M` caps each worker's CuPy memory pool (1536 is the smallest tested value
 that fits 1024 px). `--retry-failed` re-runs clips with a failed row, `--fresh` ignores earlier parts,
-`--limit-levels N` uses the first N levels. E0 is always serial. `cache` may be a
+`--limit-levels N` uses the first N levels. `--limit-rollouts N` uses the first N
+rollouts per level and policy. `--grid grid_v01_qp` runs E1, E2 and the report on the
+constant-QP grid; its outputs go to `results/constqp/`. E0 is always serial. `cache` may be a
 symlink to a larger disk.
 
 Tiny runs write under `cache/tiny/`. Without `--tiny` the outputs go to the

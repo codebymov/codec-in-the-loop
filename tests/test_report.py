@@ -175,3 +175,97 @@ def test_figures_render(tmp_path):
     b = figures.chroma_colour_error(joined, tmp_path / "b.png", {"resamples": 100}, "synthetic")
     assert a.stat().st_size > 10_000 and b.stat().st_size > 10_000
     figures.vmaf_vs_physics([], tmp_path / "empty.png")  # no rows: says so instead of failing
+
+
+def test_interpolate_at_is_linear_in_log_rate_and_never_extrapolates():
+    curve = [(0.01, 4.0), (0.04, 2.0), (0.16, 0.0)]
+    assert analysis.interpolate_at(curve, 0.02) == pytest.approx(3.0)
+    assert analysis.interpolate_at(curve, 0.04) == pytest.approx(2.0)
+    assert analysis.interpolate_at(curve[::-1], 0.08) == pytest.approx(1.0)  # order-free
+    assert analysis.interpolate_at(curve, 0.005) is None
+    assert analysis.interpolate_at(curve, 0.2) is None
+    assert analysis.interpolate_at(curve[:1], 0.01) is None
+    assert analysis.interpolate_at([(0.01, 1.0), (0.01, 3.0)], 0.01) is None  # one distinct rate
+    assert analysis.interpolate_at([(0.01, float("nan")), (0.02, 1.0)], 0.015) is None
+
+
+def qp_synthetic():
+    """Constant-QP rows: 4:4:4 costs twice the bits of 4:2:0 at the same QP."""
+    e1, e2 = [], []
+    clips = [f"c{i}" for i in range(6)]
+    for clip in clips:
+        e2.append(e2_row("floor_256", clip, 256, "", "", 0.001, 0.001, 0.0, codec="lossless"))
+    # qp: (rate of 4:2:0, position ratio, velocity ratio)
+    table = {20: (0.04, 1.0, 1.0), 30: (0.02, 1.2, 2.5), 40: (0.01, 2.4, 5.0)}
+    for qp, (rate, pos, vel) in table.items():
+        for chroma, factor in [("yuv420p", 1.0), ("yuv444p", 2.0)]:
+            cell = f"hevc_qp{qp}_{chroma}"
+            actual = rate * factor
+            # Colour error depends on rate only for 4:4:4; 4:2:0 adds a constant 0.03.
+            colour = 0.0004 / actual + (0.03 if chroma == "yuv420p" else 0.0)
+            for j, clip in enumerate(clips):
+                wobble = 1 + 0.01 * j
+                e1.append(
+                    {
+                        **e1_row("hevc", "ippp", "", actual, 40, clip, chroma),
+                        "cell": cell,
+                        "vmaf": "95",
+                    }
+                )
+                e2.append(
+                    {
+                        **e2_row(
+                            cell,
+                            clip,
+                            256,
+                            "",
+                            chroma,
+                            0.001 * pos * wobble,
+                            0.001 * vel * wobble,
+                            colour * wobble,
+                        ),
+                        "qp": str(qp),
+                        "actual_bpp": str(actual),
+                        "b_frames": "0",
+                    }
+                )
+    return e1, e2
+
+
+def test_e2_analysis_on_a_constant_qp_grid():
+    e1, e2 = qp_synthetic()
+    cfg = {**CFG, "analysis": {**CFG["analysis"]}}
+    cfg["analysis"]["chroma_contrast"] = {
+        **CFG["analysis"]["chroma_contrast"],
+        "at_bpp": [0.005, 0.02, 0.04, 0.08],
+    }
+    a = analysis.e2_analysis(e1, e2, cfg)
+    by_bpp = {c["bpp"]: c for c in a["chroma_contrast"]}
+    # 4:2:0 covers 0.01-0.04 bpp and 4:4:4 covers 0.02-0.08: only 0.02 and 0.04 are shared.
+    assert by_bpp[0.005]["curve_pairs"] == 0 and by_bpp[0.005]["differ"] is None
+    assert by_bpp[0.08]["curve_pairs"] == 0
+    for bpp in (0.02, 0.04):
+        c = by_bpp[bpp]
+        assert c["interpolated"] and c["curve_pairs"] == 6 and c["differ"]
+        # At equal rate the formats differ by the constant 0.03 (times the mean wobble).
+        gap = c["yuv420p"]["mean"] - c["yuv444p"]["mean"]
+        assert gap == pytest.approx(0.03 * 1.025, rel=1e-6)
+    order = a["degradation_order"][0]
+    assert order["qp_steps"] == [20.0, 30.0, 40.0]  # highest rate first
+    assert order["velocity_error_rel"]["first_degraded_qp"] == 30.0
+    assert order["position_error_rel"]["first_degraded_qp"] == 40.0
+
+
+def test_chroma_figure_renders_from_the_interpolated_table(tmp_path):
+    e1, e2 = qp_synthetic()
+    cfg = {**CFG, "analysis": {**CFG["analysis"]}}
+    cfg["analysis"]["chroma_contrast"] = {
+        **CFG["analysis"]["chroma_contrast"],
+        "at_bpp": [0.02, 0.04],
+    }
+    a = analysis.e2_analysis(e1, e2, cfg)
+    joined, _ = analysis.join(e1, e2)
+    out = figures.chroma_colour_error(
+        joined, tmp_path / "f.png", {"resamples": 50}, contrast=a["chroma_contrast"]
+    )
+    assert out.stat().st_size > 5000

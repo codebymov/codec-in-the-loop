@@ -156,7 +156,8 @@ def join(e1_rows: list[dict], e2_rows: list[dict]) -> tuple[list[dict], dict]:
             base = num(f.get(k)) if f else float("nan")
             # A ratio to a zero or missing floor is undefined, not infinite.
             row[f"{k}_ratio"] = row[k] / base if base > 0 else float("nan")
-        row["bpp"], row["width"] = float(r["bpp"]), int(r["width"])
+        row["bpp"], row["qp"], row["width"] = num(r["bpp"]), num(r.get("qp")), int(r["width"])
+        row["actual_bpp"] = num(r.get("actual_bpp"))
         joined.append(row)
     return joined, floor
 
@@ -210,7 +211,13 @@ def mismatch_cells(joined: list[dict], spec: dict, resolution: int = 256) -> dic
 
 
 def chroma_contrast(joined: list[dict], spec: dict, bootstrap: dict) -> list[dict]:
-    """H4: colour-class error of two chroma formats at each resolution and bpp."""
+    """H4: colour-class error of two chroma formats at each resolution and bpp.
+
+    On a bitrate grid the formats are compared at each target bpp. On a
+    constant-QP grid they are compared at equal measured bpp by interpolation.
+    """
+    if any(math.isfinite(r["qp"]) for r in joined):
+        return _chroma_contrast_interpolated(joined, spec, bootstrap)
     metric, (a, b) = spec["metric"], spec["compare"]
     out = []
     for res in spec["at_resolution"]:
@@ -235,20 +242,82 @@ def chroma_contrast(joined: list[dict], spec: dict, bootstrap: dict) -> list[dic
     return out
 
 
+def interpolate_at(points: list[tuple[float, float]], bpp: float) -> float | None:
+    """Value at ``bpp`` on a (measured bpp, value) curve, linear in log bpp.
+
+    None when the curve has fewer than two distinct rates or ``bpp`` lies
+    outside its range: nothing is extrapolated.
+    """
+    by_rate: dict[float, list[float]] = defaultdict(list)
+    for x, y in points:
+        if math.isfinite(x) and math.isfinite(y) and x > 0:
+            by_rate[x].append(y)
+    xs = sorted(by_rate)
+    if len(xs) < 2 or not xs[0] <= bpp <= xs[-1]:
+        return None
+    ys = [float(np.mean(by_rate[x])) for x in xs]
+    return float(np.interp(math.log(bpp), np.log(xs), ys))
+
+
+def _chroma_contrast_interpolated(joined: list[dict], spec: dict, bootstrap: dict) -> list[dict]:
+    metric, (a, b) = spec["metric"], spec["compare"]
+    out = []
+    for res in spec["at_resolution"]:
+        # One curve per clip, codec, GOP and chroma format, over the QP steps.
+        curves: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+        for r in joined:
+            if r["width"] == res and r["chroma"] in (a, b):
+                key = (r["clip_id"], r["codec"], r["gop_type"], r.get("b_frames"))
+                curves[key][r["chroma"]].append((r["actual_bpp"], r[metric]))
+        for bpp in spec["at_bpp"]:
+            per_clip = {c: defaultdict(list) for c in (a, b)}
+            pairs = 0
+            for key, by_chroma in curves.items():
+                va = interpolate_at(by_chroma.get(a, []), bpp)
+                vb = interpolate_at(by_chroma.get(b, []), bpp)
+                if va is None or vb is None:  # both formats must cover this rate
+                    continue
+                pairs += 1
+                per_clip[a][key[0]].append(va)
+                per_clip[b][key[0]].append(vb)
+            ci = {
+                c: bootstrap_ci([float(np.mean(v)) for v in per_clip[c].values()], **bootstrap)
+                for c in (a, b)
+            }
+            out.append(
+                {
+                    "resolution": res,
+                    "bpp": bpp,
+                    "interpolated": True,
+                    "curve_pairs": pairs,
+                    "curve_pairs_total": len(curves),
+                    a: ci[a],
+                    b: ci[b],
+                    "differ": intervals_differ(ci[a], ci[b]),
+                }
+            )
+    return out
+
+
 def degradation_order(joined: list[dict], spec: dict, threshold: float) -> list[dict]:
-    """H5: the highest bpp grid step at which each metric reaches ``threshold`` x its floor."""
+    """H5: the highest-rate grid step at which each metric reaches ``threshold`` x its floor.
+
+    The steps are the target bpp, highest first, or on a constant-QP grid the QP, lowest first.
+    """
+    by_qp = any(math.isfinite(r["qp"]) for r in joined)
+    axis = "qp" if by_qp else "bpp"
     series: dict[tuple, dict[float, dict[str, list]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
     for r in joined:
         key = (r["codec"], r["gop_type"], r["chroma"], r["width"])
         for m in spec["metrics"]:
-            series[key][r["bpp"]][m].append(r[f"{m}_ratio"])
+            series[key][r[axis]][m].append(r[f"{m}_ratio"])
     out = []
     for key, by_bpp in sorted(series.items()):
-        steps = sorted(by_bpp, reverse=True)
+        steps = sorted(by_bpp, reverse=not by_qp)
         entry = dict(zip(["codec", "gop_type", "chroma", "resolution"], key, strict=True))
-        entry["bpp_steps"] = steps
+        entry[f"{axis}_steps"] = steps
         for m in spec["metrics"]:
             ratios = []
             for bpp in steps:
@@ -258,7 +327,7 @@ def degradation_order(joined: list[dict], spec: dict, threshold: float) -> list[
             entry[m] = {
                 "ratio_to_floor": ratios,
                 "first_degraded_step": crossed[0] if crossed else None,
-                "first_degraded_bpp": steps[crossed[0]] if crossed else None,
+                f"first_degraded_{axis}": steps[crossed[0]] if crossed else None,
             }
         out.append(entry)
     return out

@@ -171,3 +171,51 @@ def test_ffmpeg_probe_and_guards():
     if _ffmpeg_ready():
         assert ffmpeg.probe(spec(codec="hevc", chroma="yuv444p")) is None
         assert ffmpeg.probe(spec(codec="av1", chroma="yuv444p")) is not None
+
+
+def test_constant_qp_spec_and_grid():
+    s = spec(bpp=None, rate_control="constqp", qp=28)
+    assert s.key == "hevc_p4_hq_constqp_qp28_ippp60_yuv420p_256"
+    assert "-qp" in ffmpeg.hardware_args(s) and "-b:v" not in ffmpeg.hardware_args(s)
+    with pytest.raises(ValueError):
+        spec(rate_control="constqp")  # no QP given
+    with pytest.raises(ValueError):
+        spec(qp=28)  # a QP under VBR
+    with pytest.raises(ValueError):
+        spec(bpp=None)  # no rate at all
+
+    from cil.runner import common, e1
+
+    cfg = config.load(config.REPO_ROOT / "configs/experiments/e1_rate_quality.yaml")
+    ctx = common.RunContext(config_path=None, cfg=cfg)
+    specs = e1.grid_specs(ctx, "grid_v01_qp")
+    assert len({s.key for s in specs}) == 144
+    assert all(s.rate_control == "constqp" and s.bpp is None for s in specs)
+    assert sorted({s.qp for s in specs if s.codec == "av1"}) == [64, 96, 128, 160, 192, 224]
+    assert sorted({s.qp for s in specs if s.codec == "hevc"}) == [16, 22, 28, 34, 40, 46]
+    # The VBR grid is unchanged, so earlier results stay addressable by the same keys.
+    vbr = e1.grid_specs(ctx, "grid_v01")
+    assert len(vbr) == 144 and all(s.qp is None and "_vbr_bpp" in s.key for s in vbr)
+    ctx.results_subdir = "constqp"
+    assert ctx.path("results/a.csv").parts[-3:] == ("results", "constqp", "a.csv")
+    assert ctx.path("cache/e1/").parts[-2:] == ("cache", "e1")
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("codec,low,high", [("h264", 20, 40), ("hevc", 20, 40), ("av1", 80, 200)])
+def test_nvenc_constant_qp_orders_rate_and_quality(codec, low, high, tmp_path):
+    nv = pytest.importorskip("PyNvVideoCodec") and __import__("cil.codec.nvcodec", fromlist=["x"])
+    rng = np.random.default_rng(0)
+    rgb = np.full((32, 256, 256, 3), 255, np.uint8)
+    for i in range(32):  # a textured moving square, so the QP has something to remove
+        rgb[i, 40:104, 10 + 2 * i : 74 + 2 * i] = rng.integers(0, 256, (64, 64, 3))
+    src = Planes.from_rgb(rgb, "yuv420p")
+    sizes, psnrs = [], []
+    for qp in (low, high):
+        s = spec(codec=codec, bpp=None, rate_control="constqp", qp=qp)
+        result = nv.encode(s, src)
+        path = tmp_path / f"qp{qp}{nv.EXTENSION[codec]}"
+        path.write_bytes(result.bitstream)
+        sizes.append(len(result.bitstream))
+        psnrs.append(signal.psnr(src.y, nv.decode(path, s).y))
+    assert sizes[0] > sizes[1] and psnrs[0] > psnrs[1]

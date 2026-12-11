@@ -115,16 +115,25 @@ def vmaf_vs_physics(joined: list[dict], path: Path, note: str = "") -> Path:
     return path
 
 
-def chroma_colour_error(joined: list[dict], path: Path, bootstrap: dict, note: str = "") -> Path:
-    """Colour-class error against target bpp for 4:2:0 and 4:4:4, one panel per resolution."""
+def chroma_colour_error(
+    joined: list[dict],
+    path: Path,
+    bootstrap: dict,
+    note: str = "",
+    contrast: list[dict] | None = None,
+) -> Path:
+    """Colour-class error against bpp for 4:2:0 and 4:4:4, one panel per resolution.
+
+    The x axis is the target bpp. With ``contrast`` (the interpolated H4 table
+    of a constant-QP grid) it is the measured bpp the formats were compared at.
+    """
     resolutions = sorted({r["width"] for r in joined}) or [0]
+    xlabel = "target bits per pixel" if contrast is None else "measured bits per pixel"
     fig, axes = plt.subplots(
         1, len(resolutions), figsize=(5 * len(resolutions), 4.2), sharey=True, squeeze=False
     )
     for ax, res in zip(axes[0], resolutions, strict=True):
-        _style(
-            ax, "target bits per pixel", "colour-class error (share of entity pixels)", f"{res} px"
-        )
+        _style(ax, xlabel, "colour-class error (share of entity pixels)", f"{res} px")
         drawn = False
         for (colour, marker), chroma in zip(SERIES, ["yuv420p", "yuv444p"], strict=True):
             per_bpp: dict[float, dict[str, list]] = defaultdict(lambda: defaultdict(list))
@@ -132,10 +141,19 @@ def chroma_colour_error(joined: list[dict], path: Path, bootstrap: dict, note: s
                 if r["width"] == res and r["chroma"] == chroma:
                     per_bpp[r["bpp"]][r["clip_id"]].append(r["colour_class_error"])
             xs, means, lo, hi = [], [], [], []
-            for bpp in sorted(per_bpp):
-                ci = analysis.bootstrap_ci(
-                    [float(np.mean(v)) for v in per_bpp[bpp].values()], **bootstrap
-                )
+            if contrast is None:
+                points = [
+                    (
+                        bpp,
+                        analysis.bootstrap_ci(
+                            [float(np.mean(v)) for v in per_bpp[bpp].values()], **bootstrap
+                        ),
+                    )
+                    for bpp in sorted(per_bpp)
+                ]
+            else:
+                points = [(c["bpp"], c[chroma]) for c in contrast if c["resolution"] == res]
+            for bpp, ci in points:
                 if ci["mean"] is None:
                     continue
                 xs.append(bpp)
@@ -143,7 +161,11 @@ def chroma_colour_error(joined: list[dict], path: Path, bootstrap: dict, note: s
                 lo.append(ci["mean"] - (ci["lo"] if ci["lo"] is not None else ci["mean"]))
                 hi.append((ci["hi"] if ci["hi"] is not None else ci["mean"]) - ci["mean"])
             if xs:
-                n = max(len(v) for v in per_bpp.values())
+                n = (
+                    max(len(v) for v in per_bpp.values())
+                    if contrast is None
+                    else max(ci["n"] for _, ci in points)
+                )
                 ax.errorbar(
                     xs,
                     means,

@@ -24,6 +24,7 @@ from cil.sim import rollout as ro
 from cil.tools import REPO_ROOT
 
 TINY_BPP = [0.02, 0.10]
+TINY_QP_STEPS = [1, 4]
 
 
 @dataclass
@@ -36,16 +37,20 @@ class RunContext:
     sim_root: Path = REPO_ROOT / "cache" / "sim"
     checkpoint: Path = REPO_ROOT / "cache" / "checkpoints" / "sfl-1m-envs"
     limit_levels: int | None = None  # first N levels only, for staged scale-up
+    limit_rollouts: int | None = None  # first N rollouts per level and policy only
     workers: int = 1  # clips measured in parallel (E1, E2); E0 is always serial
     gpu_mem_mb: int | None = None  # cap on each process's CuPy memory pool
     fresh: bool = False  # ignore per-clip parts left by an earlier run
     retry_failed: bool = False  # re-run clips whose part holds a failed row
+    results_subdir: str | None = None  # "results/x.csv" becomes "results/<subdir>/x.csv"
     failures: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
     def path(self, configured: str) -> Path:
         """Resolve an output path from the config; tiny runs never write to results/."""
         p = Path(configured)
+        if self.results_subdir and p.parts[:1] == ("results",):
+            p = Path("results", self.results_subdir, *p.parts[1:])
         if self.out_dir is not None:
             return self.out_dir / p
         return REPO_ROOT / p
@@ -91,7 +96,9 @@ def content_clips(ctx: RunContext) -> list[dict]:
     content = ctx.cfg["content"]
     levels = config.load_levels(content["levels"])[: ctx.limit_levels]
     policies = content["policy"] if isinstance(content["policy"], list) else [content["policy"]]
-    rollouts = content["rollouts_per_level"]
+    rollouts = min(
+        content["rollouts_per_level"], ctx.limit_rollouts or content["rollouts_per_level"]
+    )
     if ctx.tiny:
         levels, policies, rollouts = levels[:1], policies[:1], 1
     n_frames = content["frames_per_rollout"]

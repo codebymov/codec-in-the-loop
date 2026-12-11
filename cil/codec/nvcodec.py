@@ -64,12 +64,15 @@ def _encoder_args(spec: EncodeSpec) -> tuple[str, dict]:
         "preset": _PRESET[spec.preset],
         "tuning_info": _TUNE[spec.tune],
         "rc": spec.rate_control,
-        "bitrate": spec.bitrate,
         "fps": round(spec.fps),
         "gop": gop,
         "idrperiod": gop,
         "bf": bf,
     }
+    if spec.rate_control == "constqp":
+        kwargs["constqp"] = spec.qp  # one value: the same QP for I, P and B frames
+    else:
+        kwargs["bitrate"] = spec.bitrate
     return _INPUT_FORMAT[spec.chroma], kwargs
 
 

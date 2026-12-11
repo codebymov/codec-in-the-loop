@@ -15,11 +15,20 @@ from cil.sim import rollout as ro
 
 def grid_specs(ctx: common.RunContext, grid_name: str) -> list[EncodeSpec]:
     grid = dict(ctx.cfg[grid_name])
+    rate_control = grid.pop("rate_control", ctx.cfg["rate_control"])
+    grid.pop("results_subdir", None)
+    ladders = grid.pop("qp", None)  # constant QP: one ladder per codec, indexed by qp_step
     if ctx.tiny:
         grid["codec"] = grid["codec"][:1]
-        grid["bpp"] = [b for b in grid["bpp"] if b in common.TINY_BPP]
+        if ladders is None:
+            grid["bpp"] = [b for b in grid["bpp"] if b in common.TINY_BPP]
+        else:
+            grid["qp_step"] = [s for s in grid["qp_step"] if s in common.TINY_QP_STEPS]
     fps = ctx.cfg["content"]["fps"]
-    return [EncodeSpec.from_cell(c, fps, ctx.cfg["rate_control"]) for c in config.expand(grid)]
+    cells = config.expand(grid)
+    if ladders is not None:
+        cells = [{**c, "qp": ladders[c["codec"]][c.pop("qp_step")]} for c in cells]
+    return [EncodeSpec.from_cell(c, fps, rate_control) for c in cells]
 
 
 def measure(
@@ -39,7 +48,7 @@ def measure(
         "rollout": clip["rollout"],
         "cell": spec.key,
         **spec.as_row(),
-        "target_bitrate": spec.bitrate,
+        "target_bitrate": spec.bitrate if spec.bpp is not None else "",
         "status": "failed",
     }
     try:
@@ -97,6 +106,7 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
 
 
 def run(ctx: common.RunContext, grid_name: str = "grid_v01") -> int:
+    ctx.results_subdir = ctx.cfg[grid_name].get("results_subdir")
     specs = grid_specs(ctx, grid_name)
     kept, dropped = (specs, [])
     if ctx.cfg.get("capability_probe", False):

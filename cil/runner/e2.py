@@ -76,7 +76,8 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
             width=res,
             height=int(r["height"]),
             fps=float(r["fps"]),
-            bpp=float(r["bpp"]),
+            bpp=float(r["bpp"]) if r["bpp"] != "" else None,
+            qp=int(r["qp"]) if r.get("qp") not in (None, "") else None,
             preset=r["preset"],
             tune=r["tune"],
             rate_control=r["rate_control"],
@@ -107,9 +108,10 @@ def measure_clip(ctx: common.RunContext, task: dict) -> dict:
     return {"rows": rows, "skipped": skipped}
 
 
-def run(ctx: common.RunContext) -> int:
-    grid_name = ctx.cfg["input"]["grid"]
+def run(ctx: common.RunContext, grid_name: str | None = None) -> int:
+    grid_name = grid_name or ctx.cfg["input"]["grid"]
     e1_cfg = config.load(E1_CONFIG)
+    ctx.results_subdir = e1_cfg[grid_name].get("results_subdir")
     e1_csv = ctx.path(e1_cfg["output"]["csv"])
     if not e1_csv.exists():
         raise SystemExit(f"{e1_csv} not found: run E1 with the same grid first")
