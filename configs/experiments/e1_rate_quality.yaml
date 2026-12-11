@@ -25,6 +25,23 @@ grid_v01:                      # first release, 144 cells before capability prob
   chroma: [yuv420p, yuv444p]
   resolution: [256, 1024]
 
+grid_v01_qp:                   # constant QP; registered 2026-12-11 (HYPOTHESES.md, conventions)
+  rate_control: constqp        # overrides the top-level rate_control for this grid
+  results_subdir: constqp      # outputs go to results/constqp/, next to the VBR results
+  codec: [h264, hevc, av1]
+  preset: [p4]
+  tune: [hq]
+  qp_step: [0, 1, 2, 3, 4, 5]  # index into the codec's ladder below; 0 is the highest rate
+  qp:                          # the same QP for I, P and B frames
+    h264: [16, 22, 28, 34, 40, 46]      # range 0-51
+    hevc: [16, 22, 28, 34, 40, 46]      # range 0-51
+    av1: [64, 96, 128, 160, 192, 224]   # range 0-255
+  gop:
+    - {type: ippp, length: 60}
+    - {type: b_frames, length: 60, b: 3}
+  chroma: [yuv420p, yuv444p]
+  resolution: [256, 1024]
+
 grid_full:                     # 1458 cells before capability probing
   codec: [h264, hevc, av1]
   preset: [p1, p4, p7]

@@ -18,6 +18,17 @@ Status values: `open`, `supported`, `falsified`, `inconclusive`.
   on uncompressed frames.
 - **Confirmatory vs exploratory:** H0 to H5 are confirmatory. X1 and X2 are
   exploratory and can't be reported as confirmed.
+- **Constant-QP condition (registered 2026-12-11, after the VBR results of
+  E1 and E2 were seen, before any constant-QP run):** with VBR the encoder
+  spent at most about 0.1 bpp at 256 px and 0.03 bpp at 1024 px whatever the
+  target, so most rate-distortion curves had too few distinct points. H2, H3,
+  H4 and H5 are therefore also evaluated on `grid_v01_qp`
+  (`rate_control: constqp`, six QP steps per codec), with unchanged
+  thresholds, and reported separately from the VBR grid. Because the VBR
+  results were known when this was registered, it is not a blind test.
+  On this grid the rate axis of H5 is the QP step, and "equal bpp" in H4
+  means both chroma formats linearly interpolated (in log bpp) to the same
+  measured bpp, without extrapolation.
 
 ## H0: hardware decode pays off only above a frame-size threshold (E0)
 

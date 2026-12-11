@@ -49,9 +49,12 @@ analysis:
     compare: [yuv420p, yuv444p]
     at_resolution: [256, 1024]
     metric: colour_class_error
+    # Constant-QP grid only: compare at these measured bpp, interpolated per
+    # clip, codec and GOP; a point outside either format's range is not used.
+    at_bpp: [0.0025, 0.005, 0.01, 0.02, 0.05, 0.10]
   degradation_order:           # H5
     metrics: [position_error_rel, velocity_error_rel]
-    axis: bpp
+    axis: bpp                  # the QP step on the constant-QP grid
   bootstrap:
     resamples: 1000
     unit: clip
