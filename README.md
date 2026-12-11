@@ -81,7 +81,7 @@ policy, 256 frames at 30 fps). 120 of 144 cells ran; the 24 AV1 4:4:4 cells were
 dropped by the capability probe. E1 has 71,040 rows and E2 70,760, none failed.
 Everything below is read from the files in `results/`; intervals are 95 %
 bootstrap intervals over clips. Hypothesis statuses in `HYPOTHESES.md` have not
-been set yet. **E0 has not been run**, so H0 and H1 are untested.
+been set yet. E0 is reported in its own section below.
 
 **The rate grid did not take effect as designed.** With VBR at preset P4 the
 encoders do not spend the bits this content is offered: at 1024 px the actual
@@ -161,6 +161,56 @@ factor of two at any grid step. At 1024 px neither exceeds 1.07 times its floor.
   hardware=False)`) but are not part of the v0.1 grid.
 - E0 runs on `x86_dgpu` only; the ARM platforms, the Nsight Systems trace and the
   NEON and CUDA kernels are recorded as not run.
+
+## Results (v0.1: E0 decode-to-tensor throughput)
+
+Same machine, idle apart from the desktop. 81 cells x 5 repeats, 405 rows, none
+failed. Each stream decodes 32 clips (the first 16 levels x 2 random rollouts,
+8,192 frames, the first 64 discarded) instead of all 74 levels, to keep the run
+to about two hours. Numbers are means over the five repeats, in frames per
+second summed over streams (`results/e0_decode.csv`).
+
+| Cell | Codec | Software decode | NVDEC round trip | NVDEC zero copy | Zero copy / software |
+|---|---|---|---|---|---|
+| 256 px, 1 stream | H.264 | 12,864 | 7,540 | 18,814 | 1.46 |
+| | HEVC | 12,750 | 7,715 | 14,153 | 1.11 |
+| | AV1 | 11,219 | 6,543 | 17,928 | 1.60 |
+| 256 px, 4 streams | H.264 | 19,638 | 6,591 | 6,807 | 0.35 |
+| 1024 px, 4 streams | H.264 | 887 | 1,504 | 5,789 | 6.53 |
+| | HEVC | 876 | 1,495 | 4,421 | 5.05 |
+| | AV1 | 862 | 1,501 | 4,340 | 5.04 |
+| 1024 px, 12 streams | H.264 | 872 | 1,480 | 5,755 | 6.60 |
+| | HEVC | 870 | 1,469 | 4,395 | 5.05 |
+| | AV1 | 823 | 1,471 | 4,311 | 5.24 |
+
+**H0.** At 1024 px with 4 or 12 streams, NVDEC to a GPU tensor delivers 5.0 to
+6.6 times the software path (predicted: at least 3). At 256 px with one stream
+the ratio is 1.46 (H.264), 1.11 (HEVC) and 1.60 (AV1) (predicted: below 1.5;
+falsified above 2.5). At 256 px with 4 or 12 streams the hardware path is
+slower than software, at 0.35 to 0.47 times its throughput.
+
+**H1.** On the round-trip path at 1024 px, the two copies take 90 to 93 % of the
+measured time (predicted: at least 30 %). A second estimate that does not rely
+on the timer, one minus round-trip throughput over zero-copy throughput, gives
+65 to 83 %.
+
+Limits of this run:
+
+- Every stream is its own process with its own CUDA context, and the GPU
+  time-slices between contexts. Throughput does not grow with the number of
+  streams (zero copy at 256 px falls from about 19,000 to 6,800 frames per
+  second from 1 to 4 streams; software at 1024 px stays near 870). The stream
+  axis therefore measures this harness design as much as the decoders. A
+  single-process, multi-decoder variant has not been measured.
+- The timed copy on the round-trip path can include time spent waiting for the
+  decoder, which is why the two H1 estimates differ.
+- In the fastest cells the measured window is under half a second, so
+  utilisation and power there rest on about four `nvidia-smi` samples.
+- X2: the single-thread AVX2 NV12-to-RGB kernel runs at about 4,400 megapixels
+  per second against 500 for the scalar one (`results/e0_kernels.csv`). NEON and
+  CUDA kernels, the ARM platforms (X1) and the Nsight Systems trace were not run.
+- The manifest marks the tree as dirty only because the result files were
+  written before it; the code is commit `179fe2a`.
 
 ## Licence
 

@@ -1,0 +1,13 @@
+kernel,impl,resolution,threads,seconds_per_frame,frames_per_second,megapixels_per_second,status,error
+nv12_to_rgb,scalar,256,1,0.0001314829595023563,7605.548306676798,498.4372138263707,ok,
+nv12_to_rgb,scalar,512,1,0.0005216924025705308,1916.8383420435262,502.48767033665814,ok,
+nv12_to_rgb,scalar,1024,1,0.002088112579076551,478.9013820520352,502.16449558659485,ok,
+nv12_to_rgb,avx2,256,1,1.5469993718679843e-05,64641.2673582738,4236.330097591832,ok,
+nv12_to_rgb,avx2,512,1,5.933646991783962e-05,16853.04166871828,4417.923755204485,ok,
+nv12_to_rgb,avx2,1024,1,0.00023268600278991206,4297.637107561136,4506.399127698026,ok,
+nv12_to_rgb,neon,256,,,,,not_available,not built for this platform in v0.1
+nv12_to_rgb,neon,512,,,,,not_available,not built for this platform in v0.1
+nv12_to_rgb,neon,1024,,,,,not_available,not built for this platform in v0.1
+nv12_to_rgb,cuda,256,,,,,not_available,not built for this platform in v0.1
+nv12_to_rgb,cuda,512,,,,,not_available,not built for this platform in v0.1
+nv12_to_rgb,cuda,1024,,,,,not_available,not built for this platform in v0.1
