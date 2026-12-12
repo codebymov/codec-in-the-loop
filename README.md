@@ -222,6 +222,73 @@ Limits of this run:
 - The manifest marks the tree as dirty only because the result files were
   written before it; the code is commit `179fe2a`.
 
+## Results (constant-QP grid, E1 and E2)
+
+Registered on 2026-12-11 after the VBR results were seen, so this is not a blind
+test (see `HYPOTHESES.md`, conventions). `grid_v01_qp`: the same codecs, GOPs,
+chroma formats and resolutions, with six constant-QP steps per codec in place of
+the six bpp targets. 148 clips (74 levels x random and teacher policy, first
+rollout only). 120 of 144 cells ran (AV1 4:4:4 dropped as before); E1 has 17,760
+rows and E2 17,690, none failed. Files are in `results/constqp/`.
+
+**The rate axis now spreads.** Median measured rate runs from 0.059 to 0.007 bpp
+at 256 px and from 0.018 to 0.002 bpp at 1024 px, median PSNR-Y from about 69 to
+34 dB and median VMAF from 97.8 to 74.3. Rates above about 0.1 bpp remain out of
+reach: the content does not need them.
+
+**H2, AV1 against HEVC** (BD-rate on PSNR-Y, 4:2:0; negative means AV1 needs
+fewer bits):
+
+| Condition | Mean | 95 % interval | Clips with a defined curve |
+|---|---|---|---|
+| IPPP, 256 px | -25.6 % | -26.4 to -24.7 | 148 of 148 |
+| IPPP, 1024 px | -25.8 % | -27.2 to -24.4 | 144 |
+| B-frames, 256 px | -23.2 % | -24.0 to -22.4 | 148 |
+| B-frames, 1024 px | -25.2 % | -26.1 to -24.3 | 148 |
+
+**H2, B-frames against IPPP.** B-frames cost more bits in all ten conditions,
+from +8.4 % (HEVC 4:2:0, 256 px) to +25.8 % (AV1 4:2:0, 1024 px). On this grid
+B-frames are coded at the same QP as I and P frames, without the usual QP
+offset, which works against them; this is a property of the registered grid, not
+only of the encoders.
+
+**H.264 curves are often not monotonic.** In 16 to 29 of 148 clips per
+condition, a lower QP did not give a higher PSNR-Y, so the BD-rate is undefined
+for those clips. Not investigated yet.
+
+**H3.** Spearman correlation with relative position error is -0.102 for VMAF,
+-0.065 for PSNR-Y and -0.098 for SSIM (n = 17,400). At 256 px, 36 of 60 cells
+have mean VMAF >= 80 with a physics criterion exceeded: 18 on colour-class error
+(and contact timing), 18 on contact timing only. Eight cells have mean VMAF
+below 80.
+
+**H4, at equal measured bpp** (interpolated per clip, codec and GOP; a point is
+used only where both formats cover it):
+
+| Resolution | bpp | 4:2:0 | 4:4:4 | Clips | Intervals separate |
+|---|---|---|---|---|---|
+| 256 px | 0.005 | 10.1 % | 9.6 % | 14 | no |
+| 256 px | 0.01 | 5.5 % | 5.4 % | 135 | no |
+| 256 px | 0.02 | 2.1 % | 1.6 % | 132 | no |
+| 256 px | 0.05 | 0.57 % | 0.18 % | 87 | yes |
+| 256 px | 0.10 | 0.72 % | 0.07 % | 6 | yes |
+| 1024 px | 0.0025 to 0.02 | 0.05 to 0.40 % | 0.03 to 0.50 % | 54 to 132 | no |
+
+At equal rate the chroma format matters only at the upper end of the reachable
+range; below about 0.02 bpp the quantiser dominates and the two formats are
+indistinguishable.
+
+**H5.** Either metric reaches twice its floor in only 3 of 20 configurations,
+all at 256 px and only at the highest QP: AV1 4:2:0 with B-frames (velocity 2.18,
+position 1.83), HEVC 4:4:4 with B-frames (both: velocity 2.21, position 4.52) and
+HEVC 4:4:4 IPPP (position 3.91, velocity 1.91). Velocity first once, both at the
+same step once, position first once. In those cells 1 to 2.5 % of entities are
+not found at all, and errors are averaged over the ones that are.
+
+Limits specific to this run: one rollout per level and policy; encode speed was
+measured with four clips sharing the GPU; the manifests mark the tree as dirty
+only because result files were written before them (code is commit `89b1d95`).
+
 ## Licence
 
 MIT. NVIDIA SDK headers and sources are not part of this repository.

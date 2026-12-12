@@ -1,0 +1,27 @@
+comparison,metric,gop_type,b_frames,preset,tune,rate_control,chroma,width,anchor,test,clips,clips_defined,bd_rate_percent_mean,ci_lo,ci_hi,undefined,codec
+av1_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv420p,1024,hevc,av1,148,148,-25.176366979799955,-26.06591155397583,-24.287977280719023,,
+av1_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv420p,256,hevc,av1,148,148,-23.214509208347398,-23.981132542344795,-22.425412984333327,,
+av1_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv444p,1024,hevc,av1,148,0,,,,148 x anchor or test curve missing,
+av1_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv444p,256,hevc,av1,148,0,,,,148 x anchor or test curve missing,
+av1_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv420p,1024,hevc,av1,148,144,-25.82812210788814,-27.20183854930014,-24.388439503732126,4 x curve is not strictly monotonic in rate and quality,
+av1_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv420p,256,hevc,av1,148,148,-25.582596539850346,-26.409447816126708,-24.735196377281763,,
+av1_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv444p,1024,hevc,av1,148,0,,,,148 x anchor or test curve missing,
+av1_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv444p,256,hevc,av1,148,0,,,,148 x anchor or test curve missing,
+h264_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv420p,1024,hevc,h264,148,123,23.143145874213623,20.840060342216674,25.661593265682487,25 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv420p,256,hevc,h264,148,132,10.28110413794505,8.638843459356764,11.85541108941335,16 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv444p,1024,hevc,h264,148,121,60.67482642223795,58.12392443285186,63.43644045650082,27 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,b_frames,3,p4,hq,constqp,yuv444p,256,hevc,h264,148,127,28.602356767613927,26.523256683054136,30.72238621540337,21 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv420p,1024,hevc,h264,148,122,20.263557532244487,18.201087378150007,22.314289694104986,26 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv420p,256,hevc,h264,148,130,9.043111958650256,7.374192061035446,10.692127594613106,18 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv444p,1024,hevc,h264,148,121,51.98637885603888,49.83765439792688,54.33326895410388,27 x curve is not strictly monotonic in rate and quality,
+h264_vs_hevc,psnr_y,ippp,0,p4,hq,constqp,yuv444p,256,hevc,h264,148,125,23.419315852242757,20.839778883903563,25.8229497291863,23 x curve is not strictly monotonic in rate and quality,
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv420p,1024,ippp,b_frames,148,147,25.82684700640858,21.787958352889227,30.423676541924667,1 x curve is not strictly monotonic in rate and quality,av1
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv420p,256,ippp,b_frames,148,148,11.973575627420946,10.865534659917596,13.15770097134379,,av1
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv420p,1024,ippp,b_frames,148,122,21.118440824061075,17.654179358483397,24.930997263890216,26 x curve is not strictly monotonic in rate and quality,h264
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv420p,256,ippp,b_frames,148,129,10.179491597134438,8.540419337568114,12.076609535384728,19 x curve is not strictly monotonic in rate and quality,h264
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv444p,1024,ippp,b_frames,148,119,24.07474614232105,20.71497771961469,27.879326153730013,29 x curve is not strictly monotonic in rate and quality,h264
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv444p,256,ippp,b_frames,148,123,13.076652046332955,11.24375351727061,15.266062150205796,25 x curve is not strictly monotonic in rate and quality,h264
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv420p,1024,ippp,b_frames,148,144,21.456091747604493,18.058091459956824,25.12682508972662,4 x curve is not strictly monotonic in rate and quality,hevc
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv420p,256,ippp,b_frames,148,148,8.3710673928096,7.285664145093944,9.600483352566258,,hevc
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv444p,1024,ippp,b_frames,148,144,24.221945109931145,20.188800916544935,28.87858251598359,4 x curve is not strictly monotonic in rate and quality,hevc
+b_frames_vs_ippp,psnr_y,,,p4,hq,constqp,yuv444p,256,ippp,b_frames,148,148,8.967345308935233,7.61491841763357,10.497709595725405,,hevc
