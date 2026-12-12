@@ -1,0 +1,62 @@
+# R2: random-access decode for training. Tests R2a to R2d (HYPOTHESES.md).
+# How does the keyframe interval trade storage against the speed of sampling
+# random frames, as a training data loader does?
+id: r2_random_access
+hypotheses: [R2a, R2b, R2c, R2d]
+
+content:
+  levels: configs/levels/hand_designed_74.txt
+  limit_levels: 16             # the E0 content: first 16 levels x 2 rollouts = 32 clips
+  rollouts_per_level: 2
+  frames_per_rollout: 256
+  fps: 30
+  policy: random
+  clips_per_video: 8           # 4 videos of 2048 frames; a sample is (video, frame)
+
+encode:                        # fixed quality, so only the GOP structure changes the rate
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  qp: {h264: 28, hevc: 28, av1: 128}
+  chroma: yuv420p
+  # FFmpeg's NVENC wrapper writes the MP4 directly. Copying a raw B-frame
+  # stream into MP4 gave wrong frames on seek (verified 2026-12-12).
+  container: mp4
+  encoder: ffmpeg_nvenc
+
+grid:
+  codec: [h264, hevc, av1]
+  keyframe_interval: [1, 8, 30, 60, 250]
+  b_frames: [0, 3]             # interval 1 has no B-frames; that cell is dropped and logged
+  resolution: [256, 1024]
+  pattern:
+    - single                   # one random frame
+    - clip16                   # 16 consecutive frames from a random start
+    - sequential               # the whole video in order, in 16-frame batches
+  backend:
+    - sw_seek                  # PyAV: seek to the previous keyframe, decode forward, upload RGB
+    - hw_seek                  # PyNvVideoCodec SimpleDecoder by index, RGB in device memory
+# 3 * (5 * 2 - 1) * 2 * 3 * 2 = 324 cells
+
+measure:
+  output: gpu_rgb_uint8        # every sample ends as an RGB uint8 tensor on the GPU, as in E0
+  processes: 1                 # one loader process; worker scaling is out of scope
+  warmup_samples: 10
+  samples: {single: 200, clip16: 100}   # sequential reads every video once
+  repeats: 3
+  seed: 0                      # the same sample positions for every cell
+  accuracy_check: 32           # samples compared with a sequential decode by the same backend
+  metrics:
+    - samples_per_second
+    - frames_per_second        # delivered frames
+    - latency_ms_p50
+    - latency_ms_p99
+    - frames_before_target     # frames between the previous keyframe and the first wanted frame
+    - stored_bpp
+    - wrong_frames             # of accuracy_check
+
+output:
+  csv: results/r2_random_access.csv
+  videos: cache/r2/
+  manifest: results/r2_random_access.manifest.json
+  figure: results/fig_r2_storage_throughput.png

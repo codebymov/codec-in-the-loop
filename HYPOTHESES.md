@@ -98,6 +98,45 @@ is not confirmed.
 Report throughput per core for the NV12 to RGB kernel in `native/`.
 No threshold registered.
 
+## R2: random-access decode for training (registered 2026-12-12)
+
+Registered before any timing run of `configs/experiments/r2_random_access.yaml`.
+Known at registration, from a seek-accuracy check on four clips at 256 px: both
+backends return the right frame for all three codecs when FFmpeg's NVENC wrapper
+writes the MP4; the mean number of frames decoded before a random target (3.6,
+26.6 and 93 for intervals 8, 60 and 250 in a 1024-frame file); and stored rates
+at intervals 8, 60 and 250. No throughput or latency had been measured. R2a to
+R2d are confirmatory for this content and machine only.
+
+### R2a: long keyframe intervals make single-frame sampling slow
+
+- **Prediction:** for single random frames at 1024 px, samples per second at
+  keyframe interval 250 are at most 25 % of those at interval 8, for both
+  backends and all codecs (IPPP).
+- **Falsified if:** the ratio is above 50 % for either backend.
+
+### R2b: clips pay a smaller penalty than single frames
+
+- **Prediction:** for random 16-frame clips, the slowdown from interval 8 to
+  interval 250 is less than half the slowdown for single frames (same codec,
+  backend, resolution).
+- **Falsified if:** the clip slowdown is as large as the single-frame slowdown
+  or larger.
+
+### R2c: hardware seek pays off only at large frames
+
+- **Prediction:** for single random frames at interval 60 (IPPP), hardware seek
+  delivers at least 2x the samples per second of software seek at 1024 px, and
+  less than 1.5x at 256 px.
+- **Falsified if:** the 1024 px ratio is below 1.2x, or the 256 px ratio is
+  above 2.5x.
+
+### R2d: intra-only storage is expensive on this content
+
+- **Prediction:** at fixed QP, keyframe interval 1 stores at least 3x the bits
+  of interval 60 (IPPP), for all codecs and both resolutions.
+- **Falsified if:** the ratio is below 2x for any codec.
+
 ## Results log
 
 | ID | Status | Date | Commit | Note |
@@ -108,3 +147,7 @@ No threshold registered.
 | H3 | open | | | |
 | H4 | open | | | |
 | H5 | open | | | |
+| R2a | open | | | |
+| R2b | open | | | |
+| R2c | open | | | |
+| R2d | open | | | |
