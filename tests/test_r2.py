@@ -33,7 +33,7 @@ def test_grid_and_specs_match_the_registered_config():
     cfg = config.load(config.REPO_ROOT / "configs/experiments/r2_random_access.yaml")
     cells = config.expand(cfg["grid"])
     kept = [c for c in cells if not (c["keyframe_interval"] == 1 and c["b_frames"])]
-    assert len(cells) == 360 and len(kept) == 324
+    assert len(cells) == 432 and len(kept) == 396
     intra = r2.video_spec(cfg, "hevc", 1, 0, 256)
     assert intra.gop_type == "intra_only" and intra.qp == 28 and intra.rate_control == "constqp"
     b = r2.video_spec(cfg, "av1", 250, 3, 1024)
@@ -42,7 +42,7 @@ def test_grid_and_specs_match_the_registered_config():
         r2.video_spec(cfg, c["codec"], c["keyframe_interval"], c["b_frames"], c["resolution"]).key
         for c in kept
     }
-    assert len(keys) == 54  # one set of videos per codec, interval, B-frame setting and size
+    assert len(keys) == 66  # one set of videos per codec, interval, B-frame setting and size
 
 
 @pytest.mark.gpu

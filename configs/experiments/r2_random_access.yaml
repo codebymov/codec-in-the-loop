@@ -26,7 +26,10 @@ encode:                        # fixed quality, so only the GOP structure change
 
 grid:
   codec: [h264, hevc, av1]
-  keyframe_interval: [1, 8, 30, 60, 250]
+  # Interval 2 was added on 2026-12-12, after registration and before the first
+  # full run: it is the LeRobot default layout. It is exploratory and is not
+  # used by R2a to R2d.
+  keyframe_interval: [1, 2, 8, 30, 60, 250]
   b_frames: [0, 3]             # interval 1 has no B-frames; that cell is dropped and logged
   resolution: [256, 1024]
   pattern:
@@ -36,7 +39,7 @@ grid:
   backend:
     - sw_seek                  # PyAV: seek to the previous keyframe, decode forward, upload RGB
     - hw_seek                  # PyNvVideoCodec SimpleDecoder by index, RGB in device memory
-# 3 * (5 * 2 - 1) * 2 * 3 * 2 = 324 cells
+# 3 * (6 * 2 - 1) * 2 * 3 * 2 = 396 cells
 
 measure:
   output: gpu_rgb_uint8        # every sample ends as an RGB uint8 tensor on the GPU, as in E0
