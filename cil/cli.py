@@ -94,6 +94,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         from cil.runner import e2
 
         return e2.run(ctx, args.grid)
+    if cfg["id"] == "r2_random_access":
+        from cil.runner import r2
+
+        return r2.run(ctx)
     raise SystemExit(f"no runner for experiment {cfg['id']!r}")
 
 
