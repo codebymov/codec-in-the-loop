@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.ticker import NullFormatter  # noqa: E402
 
 from cil.report import analysis  # noqa: E402
 
@@ -192,6 +193,119 @@ def chroma_colour_error(
         ha="left",
     )
     fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+R2_PATTERNS = [
+    ("single", "Single random frames"),
+    ("clip16", "Random 16-frame clips"),
+    ("sequential", "Sequential read"),
+]
+R2_BACKENDS = [("sw_seek", "software seek (CPU decode)"), ("hw_seek", "hardware seek (NVDEC)")]
+R2_LABELLED = (1, 2, 8, 250)  # the other intervals sit too close to label
+R2_CODECS = [("h264", "H.264", "o", "-"), ("hevc", "HEVC", "s", "--"), ("av1", "AV1", "^", ":")]
+
+
+def r2_curves(rows: list[dict], b_frames: int = 0) -> dict:
+    """Median over repeats: (resolution, pattern, backend, codec) -> [(interval, bpp, frames/s)]."""
+    cells: dict = defaultdict(list)
+    for r in rows:
+        if r.get("status") != "ok" or int(float(r["b_frames"])) != b_frames:
+            continue
+        key = (int(float(r["resolution"])), r["pattern"], r["backend"], r["codec"])
+        interval = int(float(r["keyframe_interval"]))
+        cells[(key, interval)].append((float(r["stored_bpp"]), float(r["frames_per_second"])))
+    curves: dict = defaultdict(list)
+    for (key, interval), values in cells.items():
+        bpp = float(np.median([v[0] for v in values]))
+        fps = float(np.median([v[1] for v in values]))
+        curves[key].append((interval, bpp, fps))
+    return {key: sorted(points) for key, points in curves.items()}
+
+
+def r2_storage_throughput(rows: list[dict], path: Path, note: str = "") -> Path:
+    """Decoded frames per second against stored bits per pixel, one line per codec and backend.
+
+    Each line joins the keyframe intervals of one codec (no B-frames); the interval is
+    written beside the points of the H.264 hardware line.
+    """
+    curves = r2_curves(rows)
+    resolutions = sorted({key[0] for key in curves})
+    n_rows = max(len(resolutions), 1)
+    fig, axes = plt.subplots(
+        n_rows, len(R2_PATTERNS), figsize=(12.5, 3.9 * n_rows), sharex="row", squeeze=False
+    )
+    if not curves:
+        for ax in axes.flat:
+            _empty(ax, "no successful rows")
+    for row, res in enumerate(resolutions):
+        for ax, (pattern, title) in zip(axes[row], R2_PATTERNS, strict=True):
+            _style(
+                ax,
+                "stored bits per pixel",
+                "decoded frames per second" if ax is axes[row][0] else "",
+                f"{title}, {res} px",
+            )
+            ax.set_xscale("log")
+            ax.set_yscale("log")
+            ax.xaxis.set_minor_formatter(NullFormatter())
+            for (colour, _), (backend, _label) in zip(SERIES, R2_BACKENDS, strict=True):
+                for codec, _name, marker, dash in R2_CODECS:
+                    points = curves.get((res, pattern, backend, codec))
+                    if not points:
+                        continue
+                    ax.plot(
+                        [p[1] for p in points],
+                        [p[2] for p in points],
+                        color=colour,
+                        marker=marker,
+                        linestyle=dash,
+                        linewidth=1.4,
+                        markersize=5,
+                        markeredgecolor="white",
+                        markeredgewidth=0.6,
+                    )
+                    if backend == "hw_seek" and codec == "h264":
+                        for interval, bpp, fps in points:
+                            if interval not in R2_LABELLED:
+                                continue
+                            ax.annotate(
+                                str(interval),
+                                (bpp, fps),
+                                textcoords="offset points",
+                                xytext=(0, 7),
+                                ha="center",
+                                fontsize=7,
+                                color=INK2,
+                            )
+    handles = [
+        Line2D([], [], color=colour, linewidth=2, label=label)
+        for (colour, _), (_, label) in zip(SERIES, R2_BACKENDS, strict=True)
+    ] + [
+        Line2D([], [], color=INK2, marker=marker, linestyle=dash, markersize=5, label=name)
+        for _, name, marker, dash in R2_CODECS
+    ]
+    title = (
+        "numbers beside the H.264 hardware line: keyframe interval "
+        "(points are 1, 2, 8, 30, 60, 250 from right to left); no B-frames"
+    )
+    if note:
+        title = f"{note}; {title}"
+    fig.legend(
+        handles=handles,
+        title=title,
+        title_fontsize=8,
+        loc="upper right",
+        bbox_to_anchor=(0.995, 1.0),
+        ncols=len(handles),
+        frameon=False,
+        fontsize=8,
+        labelcolor=INK2,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.22 / n_rows))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)

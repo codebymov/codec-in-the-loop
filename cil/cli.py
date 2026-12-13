@@ -114,6 +114,18 @@ def _cmd_report(args: argparse.Namespace) -> int:
         if args.out_dir
         else (REPO_ROOT / "cache" / "tiny" if args.tiny else REPO_ROOT)
     )
+    if args.experiment == "r2":
+        r2_cfg = config.load(REPO_ROOT / "configs/experiments/r2_random_access.yaml")
+        r2_csv = base / r2_cfg["output"]["csv"]
+        if not r2_csv.exists():
+            raise SystemExit(f"{r2_csv} not found: run R2 first")
+        fig = figures.r2_storage_throughput(
+            common.read_csv(r2_csv),
+            base / r2_cfg["output"]["figure"],
+            "tiny grid, not a result" if args.tiny else "",
+        )
+        print(f"wrote {fig}")
+        return 0
     e1_cfg = config.load(REPO_ROOT / "configs/experiments/e1_rate_quality.yaml")
     e2_cfg = config.load(REPO_ROOT / "configs/experiments/e2_rate_physics.yaml")
     boot = e2_cfg["analysis"]["bootstrap"]
@@ -219,6 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--tiny", action="store_true", help="read and write under cache/tiny/")
     p_rep.add_argument("--out-dir", help="directory the experiment outputs were rebased under")
     p_rep.add_argument("--grid", default="grid_v01", help="E1 grid the results belong to")
+    p_rep.add_argument(
+        "--experiment", choices=["e1e2", "r2"], default="e1e2", help="which results to report"
+    )
     p_rep.set_defaults(func=_cmd_report)
 
     args = parser.parse_args(argv)

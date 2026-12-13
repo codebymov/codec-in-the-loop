@@ -36,6 +36,8 @@ uv run cil run configs/experiments/e0_decode.yaml --tiny   # 1 level, 1 codec, 2
 uv run cil run configs/experiments/e1_rate_quality.yaml --tiny
 uv run cil run configs/experiments/e2_rate_physics.yaml --tiny
 uv run cil report --tiny                                   # BD-rate, E2 analysis, figures
+uv run cil run configs/experiments/r2_random_access.yaml --tiny
+uv run cil report --experiment r2 --tiny                   # R2 figure
 ```
 
 E1 and E2 are measured clip by clip and are resumable: every finished clip is stored
@@ -288,6 +290,115 @@ not found at all, and errors are averaged over the ones that are.
 Limits specific to this run: one rollout per level and policy; encode speed was
 measured with four clips sharing the GPU; the manifests mark the tree as dirty
 only because result files were written before them (code is commit `89b1d95`).
+
+## Results (R2: random-access decode for training)
+
+A training loader does not read video front to back: it asks for random frames
+or short clips, and every request has to decode from the previous keyframe.
+R2 measures what that costs against what the keyframes cost in storage. The
+predictions R2a to R2d were registered in `HYPOTHESES.md` (commit `4a98f40`)
+before any timing.
+
+Setup: 32 clips (first 16 levels x 2 random rollouts) joined into 4 videos of
+2,048 frames, encoded by FFmpeg's NVENC wrapper straight to MP4 at constant QP
+(28 for H.264 and HEVC, 128 for AV1), 4:2:0, at keyframe intervals 1, 2, 8, 30,
+60 and 250, with 0 or 3 B-frames. Two loaders, one process each: PyAV seek with
+CPU decode and an upload to the GPU, and PyNvVideoCodec `SimpleDecoder` (NVDEC).
+Every sample ends as an RGB uint8 tensor on the GPU. 200 single frames or 100
+clips of 16 per repeat at fixed positions, 3 repeats, medians below. Run from
+commit `dd4bb27`; 360 cells timed, 1,080 rows (`results/r2_random_access.csv`).
+
+![R2: decoded frames per second against stored bits per pixel](results/fig_r2_storage_throughput.png)
+
+Decoded frames per second, H.264 without B-frames (HEVC and AV1 follow the same
+shape and are in the CSV):
+
+| Pattern, size | Loader | 1 | 2 | 8 | 30 | 60 | 250 |
+|---|---|---|---|---|---|---|---|
+| Single frames, 1024 px | hardware | 1,113 | 1,030 | 664 | 292 | 172 | 53 |
+| | software | 161 | 167 | 151 | 107 | 79 | 32 |
+| 16-frame clips, 1024 px | hardware | 1,411 | 1,978 | 2,759 | 2,333 | 1,710 | 661 |
+| | software | 476 | 474 | 462 | 429 | 396 | 264 |
+| Sequential, 1024 px | hardware | 1,440 | 2,162 | 3,555 | 4,249 | 4,424 | 4,546 |
+| | software | 546 | 544 | 545 | 543 | 540 | 543 |
+| Single frames, 256 px | hardware | 2,272 | 1,638 | 1,231 | 661 | 407 | 129 |
+| | software | 1,520 | 1,533 | 1,455 | 996 | 694 | 285 |
+| 16-frame clips, 256 px | hardware | 3,625 | 4,308 | 6,037 | 5,713 | 4,312 | 1,652 |
+| | software | 8,020 | 7,690 | 7,022 | 6,429 | 5,286 | 2,917 |
+| Sequential, 256 px | hardware | 3,787 | 4,873 | 8,818 | 10,509 | 10,940 | 11,295 |
+| | software | 11,738 | 11,783 | 11,055 | 11,930 | 11,577 | 11,807 |
+
+Stored bits relative to interval 250 (no B-frames, both sizes): interval 60
+costs 1.07 to 1.12x, interval 30 1.16 to 1.28x, interval 8 1.6 to 2.1x,
+interval 2 3.7 to 5.6x and interval 1 6.2 to 10.0x.
+
+Registered predictions:
+
+| | Prediction | Measured |
+|---|---|---|
+| R2a | Single frames at 1024 px: interval 250 gives at most 25 % of interval 8 (falsified above 50 %) | 6 to 21 % in all 12 codec, loader and B-frame combinations |
+| R2b | The slowdown of 16-frame clips from interval 8 to 250 is under half that of single frames | 0.27 to 0.39 of it in all 12 combinations |
+| R2c | Interval 60, no B-frames, single frames: hardware at least 2x software at 1024 px and under 1.5x at 256 px (falsified under 1.2x or over 2.5x) | 1024 px: 2.19x (H.264), 1.77x (HEVC), 1.93x (AV1). 256 px: 0.59x, 0.81x, 1.24x |
+| R2d | Interval 1 stores at least 3x the bits of interval 60 (falsified under 2x) | 5.8 to 9.0x |
+
+R2c is met at 256 px and, at 1024 px, by H.264 only; HEVC and AV1 fall between
+the predicted 2x and the 1.2x that would falsify it.
+
+What follows for a loader, on this machine and content:
+
+- **Single random frames:** keep the interval short. At 1024 px with H.264 the
+  hardware loader at interval 8 gives 12.5 times the rate of interval 250 for
+  1.7x the bits. Interval 2 adds another 1.55x in rate for a further 2.3x in
+  bits.
+- **16-frame clips:** interval 8 is the fastest for the hardware loader, faster
+  than intervals 1 and 2. Intra-only video costs both storage and clip
+  throughput here.
+- **Sequential reading:** use a long interval. Software throughput does not
+  depend on it, and hardware throughput falls by a factor of 2.2 to 3.7 from
+  interval 250 to interval 1.
+- **Loader choice follows frame size, as in E0.** At 1024 px without
+  B-frames hardware is faster in every cell (1.5 to 8.4x). At 256 px software is faster for clips and for
+  sequential reading with H.264 and HEVC.
+- **Three B-frames** change the hardware loader's rate by -24 to +4 % at
+  intervals 8 and above, and the software loader's by -10 to +47 %. With them,
+  AV1 single frames at interval 250 and 1024 px are level between the loaders
+  (31 against 32 per second).
+
+Comparison with published numbers (other hardware and content, so only
+direction and ratio are comparable; the published figures are quoted from the
+sources listed in `docs/PLAN.md` and were not re-measured):
+
+| Published | Here |
+|---|---|
+| PyNvVideoCodec application note: random 30-frame segments at 78.4 fps for GOP 30 against 37.3 for GOP 250, a ratio of 2.1 | 16-frame clips, hardware, 1024 px, interval 30 against 250: ratio 3.5 (H.264), 3.6 (HEVC), 3.8 (AV1) |
+| TorchCodec: 10 random frames at GOP 600 are faster on CPU (16.8 fps) than CUDA (9.4) | At interval 250 software is faster at 256 px for H.264 (285 against 129) and HEVC; at 1024 px hardware stays ahead (1.5 to 1.8x, no B-frames) |
+| LeRobot stores datasets with interval 2 | Interval 2 gives 0.87 to 0.93x the hardware single-frame rate of intra-only at 1024 px for 55 to 59 % of its bits, and costs 3.4 to 5.0x the bits of interval 60 |
+
+Seek correctness was checked before timing: 31 positions per cell, each decoded
+frame compared with the lossless source frame and its two neighbours.
+
+- All cells returned the right frame except one flag: AV1, interval 250, 3
+  B-frames, 256 px, 1 of 31, on both loaders. That position (frame 1,733) is in
+  a still passage: the source frame is identical to the next one and differs
+  from the previous by an MSE of 0.14, against a coding error of 10.7. It is a
+  limit of the check, not a wrong seek.
+- Copying a raw B-frame elementary stream into MP4 (`ffmpeg -c copy`) does give
+  wrong frames on seek, without an error: in the check before the run the
+  hardware loader returned the right frame in 31 to 37 of 45 positions and
+  software decode found 1,022 of 1,024 frames. R2 therefore encodes directly to
+  MP4.
+
+Known problems:
+
+- 6 rows are recorded failures: interval 2 with 3 B-frames, all codecs and both
+  sizes. NVENC rejects a GOP shorter than the B-frame run; the grid should have
+  dropped the combination, as it does for interval 1.
+- Interval 2 was added to the grid after R2a to R2d were registered, as an
+  exploratory value; no registered prediction uses it.
+- One loader process and one machine. Worker scaling, other storage (network
+  disks) and a profiler trace are not measured.
+- The manifest records `dirty: True` because the CSV is written before the
+  manifest; the code tree was clean at `dd4bb27`.
 
 ## Licence
 

@@ -269,3 +269,25 @@ def test_chroma_figure_renders_from_the_interpolated_table(tmp_path):
         joined, tmp_path / "f.png", {"resamples": 50}, contrast=a["chroma_contrast"]
     )
     assert out.stat().st_size > 5000
+
+
+def test_r2_figure_uses_the_median_of_successful_rows(tmp_path):
+    base = {"codec": "h264", "b_frames": "0", "resolution": "256", "backend": "hw_seek"}
+    rows = [
+        {
+            **base,
+            "pattern": "single",
+            "keyframe_interval": k,
+            "status": "ok",
+            "stored_bpp": bpp,
+            "frames_per_second": fps,
+        }
+        for k, bpp in (("8", "0.04"), ("60", "0.02"))
+        for fps in ("100", "300", "200")
+    ]
+    rows.append({**base, "keyframe_interval": "2", "b_frames": "3", "status": "failed"})
+    curves = figures.r2_curves(rows)
+    assert curves == {(256, "single", "hw_seek", "h264"): [(8, 0.04, 200.0), (60, 0.02, 200.0)]}
+    out = figures.r2_storage_throughput(rows, tmp_path / "r2.png", "synthetic")
+    assert out.stat().st_size > 10_000
+    figures.r2_storage_throughput([], tmp_path / "empty.png")
