@@ -1,0 +1,185 @@
+{
+  "cells_dropped": [
+    {
+      "b_frames": 3,
+      "codec": "h264",
+      "keyframe_interval": 1,
+      "reason": "an intra-only stream has no B-frames",
+      "resolution": 256
+    },
+    {
+      "b_frames": 3,
+      "codec": "h264",
+      "keyframe_interval": 1,
+      "reason": "an intra-only stream has no B-frames",
+      "resolution": 1024
+    },
+    {
+      "b_frames": 3,
+      "codec": "hevc",
+      "keyframe_interval": 1,
+      "reason": "an intra-only stream has no B-frames",
+      "resolution": 256
+    },
+    {
+      "b_frames": 3,
+      "codec": "hevc",
+      "keyframe_interval": 1,
+      "reason": "an intra-only stream has no B-frames",
+      "resolution": 1024
+    },
+    {
+      "b_frames": 3,
+      "codec": "av1",
+      "keyframe_interval": 1,
+      "reason": "an intra-only stream has no B-frames",
+      "resolution": 256
+    },
+    {
+      "b_frames": 3,
+      "codec": "av1",
+      "keyframe_interval": 1,
+      "reason": "an intra-only stream has no B-frames",
+      "resolution": 1024
+    }
+  ],
+  "cil_version": "0.1.0.dev0",
+  "clips": [
+    "s__h0_weak_thrust__random__r0",
+    "s__h0_weak_thrust__random__r1",
+    "s__h7_unicycle_left__random__r0",
+    "s__h7_unicycle_left__random__r1",
+    "s__h3_point_the_thruster__random__r0",
+    "s__h3_point_the_thruster__random__r1",
+    "s__h4_thrust_aim__random__r0",
+    "s__h4_thrust_aim__random__r1",
+    "s__h1_thrust_over_ball__random__r0",
+    "s__h1_thrust_over_ball__random__r1",
+    "s__h5_rotate_fall__random__r0",
+    "s__h5_rotate_fall__random__r1",
+    "s__h9_explode_then_thrust_over__random__r0",
+    "s__h9_explode_then_thrust_over__random__r1",
+    "s__h6_unicycle_right__random__r0",
+    "s__h6_unicycle_right__random__r1",
+    "s__h8_unicycle_balance__random__r0",
+    "s__h8_unicycle_balance__random__r1",
+    "s__h2_one_wheel_car__random__r0",
+    "s__h2_one_wheel_car__random__r1",
+    "m__h0_unicycle__random__r0",
+    "m__h0_unicycle__random__r1",
+    "m__h1_car_left__random__r0",
+    "m__h1_car_left__random__r1",
+    "m__h2_car_right__random__r0",
+    "m__h2_car_right__random__r1",
+    "m__h3_car_thrust__random__r0",
+    "m__h3_car_thrust__random__r1",
+    "m__h4_thrust_the_needle__random__r0",
+    "m__h4_thrust_the_needle__random__r1",
+    "m__h5_angry_birds__random__r0",
+    "m__h5_angry_birds__random__r1"
+  ],
+  "config": {
+    "path": "configs/experiments/r2_random_access.yaml",
+    "sha256": "f43590598d31544d99a6fb9fdef2231264c39a01eb4709ddbc8b6a84b69eaa1f"
+  },
+  "cpu": {
+    "logical_cpus": 20,
+    "machine": "x86_64",
+    "model": "12th Gen Intel(R) Core(TM) i7-12700KF",
+    "simd": [
+      "avx",
+      "avx2",
+      "fma",
+      "sse4_2"
+    ]
+  },
+  "created_utc": "2026-12-13T16:49:05+00:00",
+  "cuda_driver_api": "13.0",
+  "experiment": "r2_random_access",
+  "failures": [
+    {
+      "error": "ffmpeg exited 234: @ 0x58b02dc11940] [enc:h264_nvenc @ 0x58b02dc11ec0] Could not open encoder before EOF [vost#0:0/h264_nvenc @ 0x58b02dc11940] Task finished with error code: -22 (Invalid argument) [vost#0:0/h264_nvenc @ 0x58b02dc11940] Terminating thread with return code -22 (Invalid argument) [out#0/mp4 @ 0x58b02dc11440] Nothing was written into output file, because at least one of its streams received no packets.",
+      "where": "videos h264_p4_hq_constqp_qp28_b3g2_yuv420p_256"
+    },
+    {
+      "error": "ffmpeg exited 234: @ 0x61dd924278c0] [enc:h264_nvenc @ 0x61dd92427e40] Could not open encoder before EOF [vost#0:0/h264_nvenc @ 0x61dd924278c0] Task finished with error code: -22 (Invalid argument) [vost#0:0/h264_nvenc @ 0x61dd924278c0] Terminating thread with return code -22 (Invalid argument) [out#0/mp4 @ 0x61dd924273c0] Nothing was written into output file, because at least one of its streams received no packets.",
+      "where": "videos h264_p4_hq_constqp_qp28_b3g2_yuv420p_1024"
+    },
+    {
+      "error": "ffmpeg exited 234: @ 0x5956b848f940] [enc:hevc_nvenc @ 0x5956b848fec0] Could not open encoder before EOF [vost#0:0/hevc_nvenc @ 0x5956b848f940] Task finished with error code: -22 (Invalid argument) [vost#0:0/hevc_nvenc @ 0x5956b848f940] Terminating thread with return code -22 (Invalid argument) [out#0/mp4 @ 0x5956b848f440] Nothing was written into output file, because at least one of its streams received no packets.",
+      "where": "videos hevc_p4_hq_constqp_qp28_b3g2_yuv420p_256"
+    },
+    {
+      "error": "ffmpeg exited 234: @ 0x592659bcb8c0] [enc:hevc_nvenc @ 0x592659bcbe40] Could not open encoder before EOF [vost#0:0/hevc_nvenc @ 0x592659bcb8c0] Task finished with error code: -22 (Invalid argument) [vost#0:0/hevc_nvenc @ 0x592659bcb8c0] Terminating thread with return code -22 (Invalid argument) [out#0/mp4 @ 0x592659bcb3c0] Nothing was written into output file, because at least one of its streams received no packets.",
+      "where": "videos hevc_p4_hq_constqp_qp28_b3g2_yuv420p_1024"
+    },
+    {
+      "error": "ffmpeg exited 234: nc @ 0x5fc987684940] [enc:av1_nvenc @ 0x5fc987684ec0] Could not open encoder before EOF [vost#0:0/av1_nvenc @ 0x5fc987684940] Task finished with error code: -22 (Invalid argument) [vost#0:0/av1_nvenc @ 0x5fc987684940] Terminating thread with return code -22 (Invalid argument) [out#0/mp4 @ 0x5fc987684440] Nothing was written into output file, because at least one of its streams received no packets.",
+      "where": "videos av1_p4_hq_constqp_qp128_b3g2_yuv420p_256"
+    },
+    {
+      "error": "ffmpeg exited 234: nc @ 0x5a037bc1e8c0] [enc:av1_nvenc @ 0x5a037bc1ee40] Could not open encoder before EOF [vost#0:0/av1_nvenc @ 0x5a037bc1e8c0] Task finished with error code: -22 (Invalid argument) [vost#0:0/av1_nvenc @ 0x5a037bc1e8c0] Terminating thread with return code -22 (Invalid argument) [out#0/mp4 @ 0x5a037bc1e3c0] Nothing was written into output file, because at least one of its streams received no packets.",
+      "where": "videos av1_p4_hq_constqp_qp128_b3g2_yuv420p_1024"
+    }
+  ],
+  "ffmpeg": {
+    "configuration": "configuration: --prefix=/ffbuild/prefix --pkg-config-flags=--static --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu- --arch=x86_64 --target-os=linux --enable-gpl --enable-version3 --disable-debug --enable-iconv --enable-zlib --enable-libxml2 --enable-libsoxr --enable-openssl --enable-libvmaf --enable-libxcb --enable-xlib --enable-fontconfig --enable-libharfbuzz --enable-libfreetype --enable-libfribidi --enable-lcms2 --enable-vulkan --enable-libshaderc --enable-libdav1d --enable-libvorbis --enable-librav1e --enable-librsvg --enable-libpulse --enable-gmp --enable-lzma --enable-liblcevc-dec --enable-opencl --enable-amf --enable-libaom --enable-avisynth --enable-chromaprint --enable-libdavs2 --enable-libdvdread --enable-libdvdnav --disable-libfdk-aac --enable-ffnvcodec --enable-cuda-llvm --enable-frei0r --enable-libgme --enable-libkvazaar --enable-libaribb24 --enable-libaribcaption --enable-libass --enable-libbluray --enable-libjxl --enable-libmp3lame --enable-libopus --enable-libplacebo --enable-librist --enable-libssh --enable-libtheora --enable-libvpx --enable-libwebp --enable-libzmq --enable-lv2 --enable-libvpl --enable-openal --enable-liboapv --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenh264 --enable-libopenjpeg --enable-libopenmpt --enable-librubberband --disable-schannel --enable-sdl2 --enable-libsnappy --enable-libsrt --enable-libsvtav1 --enable-libtwolame --enable-libuavs3d --enable-libdrm --enable-vaapi --enable-vapoursynth --enable-libvidstab --enable-libvvenc --disable-whisper --enable-libx264 --enable-libx265 --enable-libxavs2 --enable-libxvid --enable-libzimg --disable-libzvbi --extra-cflags=-DLIBTWOLAME_STATIC --extra-cxxflags= --extra-libs='-lgomp -ldl' --extra-ldflags=-pthread --extra-ldexeflags= --cc=x86_64-ffbuild-linux-gnu-gcc --cxx=x86_64-ffbuild-linux-gnu-g++ --ar=x86_64-ffbuild-linux-gnu-gcc-ar --ranlib=x86_64-ffbuild-linux-gnu-gcc-ranlib --nm=x86_64-ffbuild-linux-gnu-gcc-nm --extra-version=20261207",
+    "libraries": [
+      "libavutil      60. 26.104 / 60. 26.104",
+      "libavcodec     62. 28.104 / 62. 28.104",
+      "libavformat    62. 12.104 / 62. 12.104",
+      "libavdevice    62.  3.104 / 62.  3.104",
+      "libavfilter    11. 14.104 / 11. 14.104",
+      "libswscale      9.  5.104 /  9.  5.104",
+      "libswresample   6.  3.104 /  6.  3.104"
+    ],
+    "path": "/home/alimov/codec-in-the-loop/cache/tools/ffmpeg/bin/ffmpeg",
+    "sha256": "ba8d243832f976356ff70bd58c4baa42aaed51cb3e47ce260fc89bd38a857085",
+    "version": "ffmpeg version n8.1.4-4-g49be4137df-20261207 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "file_cells": 72,
+  "git": {
+    "branch": "v0.1",
+    "commit": "dd4bb2782f111e713102bd9339642caf1e598927",
+    "dirty": true
+  },
+  "gpu": [
+    {
+      "driver_version": "580.196.07",
+      "memory.total": "16311 MiB",
+      "name": "NVIDIA GeForce RTX 5060 Ti",
+      "uuid": "GPU-974a8fed-7b95-bb55-3080-95c3eec7fd3e",
+      "vbios_version": "98.06.1F.00.CF"
+    }
+  ],
+  "hardware_backend": "pynvvideocodec",
+  "kernel": "6.8.0-151-generic",
+  "notes": [
+    "stored_bpp includes the MP4 container overhead",
+    "one loader process; latency is per sample, with the decoders already open",
+    "sw_seek converts to RGB with libswscale; hw_seek converts on the GPU",
+    "frames_before_target is counted in display order from the container's keyframe flags"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "packages": {
+    "PyNvVideoCodec": "2.2.4",
+    "cupy-cuda12x": "14.2.0",
+    "jax": "0.9.0",
+    "jax2d": "1.0.1",
+    "jaxlib": "0.9.0",
+    "kinetix-env": "3.0.2",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pyyaml": "6.0.4",
+    "scipy": "1.18.1"
+  },
+  "python": "3.12.3",
+  "repeats": 3,
+  "rows": 1086,
+  "samples": {
+    "clip16": 100,
+    "single": 200
+  },
+  "schema": 1,
+  "tiny": false
+}
