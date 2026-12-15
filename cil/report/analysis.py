@@ -366,3 +366,94 @@ def e2_analysis(e1_rows: list[dict], e2_rows: list[dict], cfg: dict) -> dict:
             joined, a["degradation_order"], cfg["measure"]["thresholds"]["degraded_at"]
         ),
     }
+
+
+# ------------------------------------------------------- P1, P2: policy success
+
+
+def _drop(ref: dict, successes: int, n: int) -> dict:
+    """Reference success rate minus this one, in percentage points, with a 95 % interval."""
+    p0, p = ref["successes"] / ref["episodes"], successes / n
+    se = math.sqrt(p0 * (1 - p0) / ref["episodes"] + p * (1 - p) / n)
+    drop = 100 * (p0 - p)
+    return {
+        "episodes": n,
+        "successes": successes,
+        "success_rate": p,
+        "drop_points": drop,
+        "drop_lo": drop - 196 * se,
+        "drop_hi": drop + 196 * se,
+    }
+
+
+def _verdict(holds: bool, falsified: bool) -> str:
+    return "falsified" if falsified else ("supported" if holds else "inconclusive")
+
+
+def policy_analysis(rows: list[dict], cfg: dict) -> dict:
+    """Drops against the ``none`` condition and the three registered predictions.
+
+    Thresholds are those of HYPOTHESES.md (P1 and P2): pooled drop below 5 points
+    at QP steps 0 to 2 (falsified at 10), at least 15 points at step 5 for every
+    codec (falsified below 5), chroma round trip below 5 points (falsified at 10).
+    """
+    ok = {r["condition"]: r for r in rows if r.get("status") == "ok"}
+    if "none" not in ok:
+        return {"error": "the reference condition `none` has no result"}
+    ref = {"successes": int(ok["none"]["successes"]), "episodes": int(ok["none"]["episodes"])}
+    grid = cfg["grid"]
+    cells, by_step = [], defaultdict(list)
+    for r in ok.values():
+        if r["kind"] != "codec":
+            continue
+        step = grid["qp"][r["codec"]].index(int(float(r["qp"])))
+        cell = {
+            "condition": r["condition"],
+            "codec": r["codec"],
+            "qp": int(float(r["qp"])),
+            "qp_step": step,
+            "bpp_source": num(r["bpp_source"]),
+            "psnr_rgb": num(r["psnr_rgb"]),
+            **_drop(ref, int(r["successes"]), int(r["episodes"])),
+        }
+        cells.append(cell)
+        by_step[step].append(cell)
+    pooled = [
+        {
+            "qp_step": step,
+            "codecs": sorted(c["codec"] for c in group),
+            **_drop(ref, sum(c["successes"] for c in group), sum(c["episodes"] for c in group)),
+        }
+        for step, group in sorted(by_step.items())
+    ]
+    a, b, c = cfg["hypotheses"]
+    moderate = [p for p in pooled if p["qp_step"] <= 2 and len(p["codecs"]) == len(grid["codec"])]
+    harsh = [x for x in cells if x["qp_step"] == len(grid["qp_step"]) - 1]
+    verdicts = {}
+    if len(moderate) == 3:
+        verdicts[a] = _verdict(
+            all(p["drop_points"] < 5 for p in moderate),
+            any(p["drop_points"] >= 10 for p in moderate),
+        )
+    if len(harsh) == len(grid["codec"]):
+        verdicts[b] = _verdict(
+            all(x["drop_points"] >= 15 for x in harsh), any(x["drop_points"] < 5 for x in harsh)
+        )
+    chroma = next((r for r in ok.values() if r["kind"] == "chroma"), None)
+    chroma_cell = None
+    if chroma is not None:
+        chroma_cell = {
+            "condition": chroma["condition"],
+            "psnr_rgb": num(chroma["psnr_rgb"]),
+            **_drop(ref, int(chroma["successes"]), int(chroma["episodes"])),
+        }
+        verdicts[c] = _verdict(chroma_cell["drop_points"] < 5, chroma_cell["drop_points"] >= 10)
+    return {
+        "experiment": cfg["id"],
+        "reference": {**ref, "success_rate": ref["successes"] / ref["episodes"]},
+        "chroma": chroma_cell,
+        "cells": sorted(cells, key=lambda x: (x["codec"], x["qp_step"])),
+        "pooled_by_qp_step": pooled,
+        "verdicts": verdicts,
+        "conditions_missing": sorted(r["condition"] for r in rows if r.get("status") != "ok"),
+    }

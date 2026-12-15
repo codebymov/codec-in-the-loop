@@ -310,3 +310,110 @@ def r2_storage_throughput(rows: list[dict], path: Path, note: str = "") -> Path:
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path
+
+
+# Slots 1 and 2 as above; the third colour is chosen here, with its own marker and dash.
+POLICY_CODECS = [
+    ("h264", "H.264", "#257de0", "o", "-"),
+    ("hevc", "HEVC", "#f47230", "s", "--"),
+    ("av1", "AV1", "#0f8a6b", "^", ":"),
+]
+
+
+def policy_success(rows: list[dict], path: Path, title: str, note: str = "") -> Path:
+    """Success rate with its 95 % Wilson interval against rate and against PSNR.
+
+    The grey band is the interval of the ``none`` condition (frames untouched);
+    the diamond is the 4:2:0 round trip without a codec, which has a PSNR but no rate.
+    """
+    ok = [r for r in rows if r.get("status") == "ok"]
+    ref = next((r for r in ok if r["kind"] == "none"), None)
+    chroma = next((r for r in ok if r["kind"] == "chroma"), None)
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4), sharey=True)
+    panels = [
+        ("bpp_source", "bits per source pixel", "Success against rate"),
+        ("psnr_rgb", "RGB PSNR of the frames the policy saw (dB)", "Success against PSNR"),
+    ]
+    for ax, (metric, label, heading) in zip(axes, panels, strict=True):
+        _style(ax, label, "task success (%)" if ax is axes[0] else "", heading)
+        xs: list[float] = []
+        if metric == "bpp_source":
+            ax.set_xscale("log")
+            ax.xaxis.set_minor_formatter(NullFormatter())
+        if ref is not None:
+            lo, hi = (100 * float(ref[k]) for k in ("success_ci_low", "success_ci_high"))
+            ax.axhspan(lo, hi, color=GRID, zorder=0)
+            ax.axhline(100 * float(ref["success_rate"]), color=INK2, linewidth=0.9, zorder=1)
+        drawn = False
+        for codec, _name, colour, marker, dash in POLICY_CODECS:
+            pts = sorted(
+                (
+                    float(r[metric]),
+                    100 * float(r["success_rate"]),
+                    100 * float(r["success_ci_low"]),
+                    100 * float(r["success_ci_high"]),
+                )
+                for r in ok
+                if r["kind"] == "codec" and r["codec"] == codec
+            )
+            if not pts:
+                continue
+            drawn = True
+            x, y, lo, hi = (np.array(v) for v in zip(*pts, strict=True))
+            xs += x.tolist()
+            ax.errorbar(
+                x,
+                y,
+                yerr=[y - lo, hi - y],
+                color=colour,
+                marker=marker,
+                linestyle=dash,
+                linewidth=1.4,
+                markersize=5,
+                markeredgecolor="white",
+                markeredgewidth=0.6,
+                elinewidth=0.9,
+                capsize=2,
+            )
+        if metric == "psnr_rgb" and chroma is not None:
+            y = 100 * float(chroma["success_rate"])
+            lo, hi = (100 * float(chroma[k]) for k in ("success_ci_low", "success_ci_high"))
+            ax.errorbar(
+                [float(chroma["psnr_rgb"])],
+                [y],
+                yerr=[[y - lo], [hi - y]],
+                color=INK,
+                marker="D",
+                markersize=5,
+                linestyle="none",
+                elinewidth=0.9,
+                capsize=2,
+            )
+        if not drawn and ref is None:
+            _empty(ax, "no successful rows")
+        if metric == "bpp_source" and xs:  # the band alone would set the limits of a log axis
+            ax.set_xlim(min(xs) / 1.4, max(xs) * 1.4)
+        ax.set_ylim(0, 100)
+    handles = [
+        Line2D([], [], color=colour, marker=marker, linestyle=dash, markersize=5, label=name)
+        for _, name, colour, marker, dash in POLICY_CODECS
+    ] + [
+        Line2D([], [], color=INK2, linewidth=0.9, label="frames untouched (band: 95 % interval)"),
+        Line2D([], [], color=INK, marker="D", linestyle="none", markersize=5, label="4:2:0 only"),
+    ]
+    fig.legend(
+        handles=handles,
+        title=f"{note}; {title}" if note else title,
+        title_fontsize=8,
+        loc="upper right",
+        bbox_to_anchor=(0.995, 1.0),
+        ncols=len(handles),
+        frameon=False,
+        fontsize=8,
+        labelcolor=INK2,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path

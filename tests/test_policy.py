@@ -1,0 +1,130 @@
+"""Policy-in-the-loop pieces that need neither a GPU nor LeRobot."""
+
+import numpy as np
+import pytest
+
+from cil import config
+from cil.policy.stream import Embed, chroma_roundtrip
+from cil.runner import policy
+from cil.tools import REPO_ROOT
+
+CFG = REPO_ROOT / "configs" / "experiments" / "p1_policy_pusht.yaml"
+
+
+@pytest.mark.parametrize(("mode", "value", "coded"), [("pad", 160, 160), ("upscale", 2, 192)])
+def test_embed_is_inverted_exactly(mode, value, coded):
+    rng = np.random.default_rng(0)
+    rgb = rng.integers(0, 256, (2, 96, 96, 3), dtype=np.uint8)
+    embed = Embed.make(mode, 96, value)
+    big = embed.forward(rgb)
+    assert big.shape == (2, coded, coded, 3)
+    assert np.array_equal(embed.inverse(big), rgb)
+
+
+def test_pad_repeats_the_last_row_and_column():
+    rgb = np.arange(4 * 4 * 3, dtype=np.uint8).reshape(4, 4, 3)
+    big = Embed.make("pad", 4, 6).forward(rgb)
+    assert np.array_equal(big[5, :4], rgb[3]) and np.array_equal(big[:4, 5], rgb[:, 3])
+
+
+def test_embed_rejects_a_coded_size_below_the_source():
+    with pytest.raises(ValueError):
+        Embed.make("pad", 96, 64)
+
+
+def test_chroma_roundtrip_keeps_grey_and_changes_colour_edges():
+    grey = np.full((8, 8, 3), 120, np.uint8)
+    assert np.abs(chroma_roundtrip(grey, "yuv420p").astype(int) - 120).max() <= 1
+    edge = np.zeros((8, 8, 3), np.uint8)
+    edge[:, 3:] = (255, 0, 0)  # the edge falls inside a 2x2 chroma block
+    assert not np.array_equal(chroma_roundtrip(edge, "yuv420p"), edge)
+
+
+def test_wilson_interval():
+    low, high = policy.wilson(294, 500)
+    assert low == pytest.approx(0.5443, abs=5e-4) and high == pytest.approx(0.6303, abs=5e-4)
+    assert policy.wilson(0, 0) == (0.0, 1.0)
+
+
+def test_conditions_of_the_config():
+    cfg = config.load(CFG)
+    conds = policy.conditions(cfg)
+    keys = [policy.condition_key(c) for c in conds]
+    assert len(keys) == len(set(keys)) == 20
+    assert keys[:2] == ["none", "chroma_yuv420p"]
+    assert "hevc_qp28_yuv420p_pad160" in keys and "av1_qp224_yuv420p_pad160" in keys
+
+
+def test_condition_keys_match_the_wrapper():
+    pytest.importorskip("av")
+    from cil.policy.codec_env import Condition
+
+    for cond in policy.conditions(config.load(CFG)):
+        assert Condition(**cond).key == policy.condition_key(cond)
+
+
+def test_camera_detection():
+    from cil.policy import codec_env
+
+    image = np.zeros((2, 8, 8, 3), np.uint8)
+    obs = {"observation.image": image, "observation.state": np.zeros((2, 2), np.float32)}
+    assert list(codec_env._cameras(obs)) == ["observation.image"]
+    nested = {"pixels": {"top": image, "wrist": image}, "agent_pos": np.zeros((2, 2))}
+    cams = codec_env._cameras(nested)
+    assert sorted(cams) == ["pixels/top", "pixels/wrist"]
+    out = codec_env._with_cameras(nested, {k: v + 1 for k, v in cams.items()})
+    assert out["pixels"]["top"].max() == 1 and nested["pixels"]["top"].max() == 0
+    with pytest.raises(KeyError):
+        codec_env._cameras({"state": np.zeros((2, 2))})
+
+
+def test_libero_config_expands_like_pusht():
+    cfg = config.load(REPO_ROOT / "configs" / "experiments" / "p2_policy_libero.yaml")
+    keys = [policy.condition_key(c) for c in policy.conditions(cfg)]
+    assert len(set(keys)) == 20 and "hevc_qp28_yuv420p" in keys  # no embedding at 360 px
+
+
+def _rows(successes: dict[str, int]) -> list[dict]:
+    cfg = config.load(CFG)
+    rows = []
+    for cond in policy.conditions(cfg):
+        key = policy.condition_key(cond)
+        k = successes.get(key, successes["*"])
+        low, high = policy.wilson(k, 500)
+        rows.append(
+            {
+                "condition": key,
+                "kind": cond["kind"],
+                "codec": cond.get("codec", ""),
+                "qp": cond.get("qp", ""),
+                "episodes": 500,
+                "successes": k,
+                "success_rate": k / 500,
+                "success_ci_low": low,
+                "success_ci_high": high,
+                "bpp_source": "" if cond["kind"] != "codec" else 1 / cond["qp"],
+                "psnr_rgb": 40.0,
+                "status": "ok",
+            }
+        )
+    return rows
+
+
+def test_policy_analysis_verdicts(tmp_path):
+    from cil.report import analysis, figures
+
+    cfg = config.load(CFG)
+    flat = {"*": 300, "h264_qp46_yuv420p_pad160": 100, "hevc_qp46_yuv420p_pad160": 100}
+    flat["av1_qp224_yuv420p_pad160"] = 100
+    out = analysis.policy_analysis(_rows(flat), cfg)
+    assert out["verdicts"] == {"P1a": "supported", "P1b": "supported", "P1c": "supported"}
+    assert out["pooled_by_qp_step"][0]["episodes"] == 1500
+    broken = {"*": 150, "none": 300}
+    out = analysis.policy_analysis(_rows(broken), cfg)
+    assert out["verdicts"]["P1a"] == "falsified" and out["verdicts"]["P1c"] == "falsified"
+    harsh = next(c for c in out["cells"] if c["condition"] == "hevc_qp46_yuv420p_pad160")
+    assert harsh["drop_points"] == pytest.approx(30.0)
+    partial = [r for r in _rows(flat) if r["kind"] != "codec"]
+    assert set(analysis.policy_analysis(partial, cfg)["verdicts"]) == {"P1c"}
+    fig = figures.policy_success(_rows(flat), tmp_path / "fig.png", "title")
+    assert fig.stat().st_size > 10_000

@@ -1,0 +1,3 @@
+# Second workload (PushT, then LIBERO with SmolVLA, through LeRobot). Kept in its own environment because
+# LeRobot needs PyTorch, which the Kinetix/JAX environment does not carry.
+lerobot[pusht,diffusion,evaluation,libero,smolvla]==0.7.1

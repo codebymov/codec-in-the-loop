@@ -43,6 +43,7 @@ class RunContext:
     fresh: bool = False  # ignore per-clip parts left by an earlier run
     retry_failed: bool = False  # re-run clips whose part holds a failed row
     results_subdir: str | None = None  # "results/x.csv" becomes "results/<subdir>/x.csv"
+    conditions: list[str] | None = None  # policy runner: only these condition keys
     failures: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 

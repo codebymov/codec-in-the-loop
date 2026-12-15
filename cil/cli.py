@@ -6,6 +6,8 @@ import argparse
 import json
 import sys
 
+POLICY_CONFIGS = {"p1": "p1_policy_pusht.yaml", "p2": "p2_policy_libero.yaml"}
+
 
 def _cmd_env(args: argparse.Namespace) -> int:
     from cil import manifest
@@ -81,6 +83,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         gpu_mem_mb=args.gpu_mem_mb,
         fresh=args.fresh,
         retry_failed=args.retry_failed,
+        conditions=args.conditions,
     )
     if cfg["id"] == "e0_decode":
         from cil.runner import e0
@@ -98,6 +101,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         from cil.runner import r2
 
         return r2.run(ctx)
+    if cfg.get("runner") == "policy":
+        from cil.runner import policy
+
+        return policy.run(ctx)
     raise SystemExit(f"no runner for experiment {cfg['id']!r}")
 
 
@@ -125,6 +132,25 @@ def _cmd_report(args: argparse.Namespace) -> int:
             "tiny grid, not a result" if args.tiny else "",
         )
         print(f"wrote {fig}")
+        return 0
+    if args.experiment in POLICY_CONFIGS:
+        cfg = config.load(REPO_ROOT / "configs/experiments" / POLICY_CONFIGS[args.experiment])
+        csv_path = base / cfg["output"]["csv"]
+        if not csv_path.exists():
+            raise SystemExit(f"{csv_path} not found: run {cfg['id']} first")
+        rows = common.read_csv(csv_path)
+        out = csv_path.with_name(f"{cfg['id']}_analysis.json")
+        out.write_text(json.dumps(analysis.policy_analysis(rows, cfg), indent=2) + "\n")
+        workload = cfg["workload"]
+        per_task = workload["episodes"] if not args.tiny else "8"
+        fig = figures.policy_success(
+            rows,
+            base / cfg["output"]["figure"],
+            f"{workload['lerobot_args'][0].split('=', 1)[1]}, {per_task} episodes per task and "
+            "condition, error bars: 95 % Wilson interval",
+            "tiny grid, not a result" if args.tiny else "",
+        )
+        print(f"wrote {out} and {fig}")
         return 0
     e1_cfg = config.load(REPO_ROOT / "configs/experiments/e1_rate_quality.yaml")
     e2_cfg = config.load(REPO_ROOT / "configs/experiments/e2_rate_physics.yaml")
@@ -225,6 +251,12 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument(
         "--retry-failed", action="store_true", help="re-run clips that have a failed row"
     )
+    p_run.add_argument(
+        "--conditions",
+        nargs="+",
+        default=None,
+        help="policy experiments: run only these conditions (keys as in the CSV, e.g. none)",
+    )
     p_run.set_defaults(func=_cmd_run)
 
     p_rep = sub.add_parser("report", help="BD-rate table, E2 analysis and figures from the CSVs")
@@ -232,7 +264,10 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--out-dir", help="directory the experiment outputs were rebased under")
     p_rep.add_argument("--grid", default="grid_v01", help="E1 grid the results belong to")
     p_rep.add_argument(
-        "--experiment", choices=["e1e2", "r2"], default="e1e2", help="which results to report"
+        "--experiment",
+        choices=["e1e2", "r2", "p1", "p2"],
+        default="e1e2",
+        help="which results to report",
     )
     p_rep.set_defaults(func=_cmd_report)
 
