@@ -137,6 +137,90 @@ R2d are confirmatory for this content and machine only.
   of interval 60 (IPPP), for all codecs and both resolutions.
 - **Falsified if:** the ratio is below 2x for any codec.
 
+## P1: a hardware codec in front of a frozen policy, stage A (registered 2026-12-15)
+
+Registered before the first full run of `configs/experiments/p1_policy_pusht.yaml`.
+The policy is the public `lerobot/diffusion_pusht` checkpoint; every camera frame
+it receives has been through NVENC and a decoder (one stream per environment, a
+keyframe at reset, then P-frames, constant QP). The predictions restate what
+`docs/PLAN.md` expected on 2026-12-12: success stays flat until the settings
+are harsh.
+
+Known at registration:
+
+- the uncoded baseline with stock `lerobot-eval`, 500 episodes at batch size 20:
+  294 successes, 58.8 % (95 % Wilson interval 54.4 to 63.0 %); the model card
+  reports 65.4 %;
+- three 8-episode checks of the harness: 3 of 8 with HEVC at QP 28, 3 of 8 with
+  H.264 at QP 34, 7 of 8 with frames untouched. Too few episodes to conclude
+  anything, but they were seen;
+- two stock runs with the same seeds do not give the same episodes (GPU
+  arithmetic is not reproducible run to run here), so conditions are compared
+  as independent samples, not episode by episode;
+- on 61 frames of a random rollout: the 4:2:0 round trip without a codec gives
+  40.0 dB RGB PSNR, QP 16 gives 39.4 dB, QP 40 gives about 32 dB.
+
+Conventions for P1: the reference is the `none` condition of the same run
+(frames untouched, same batch size and seeds). "Drop" is reference success rate
+minus condition success rate in percentage points. With 500 episodes a side, a
+drop has a standard error of about 3.1 points, so the thresholds below are
+coarse on purpose. P1a to P1c are confirmatory for this policy, task and machine
+only.
+
+### P1a: no loss at moderate QP
+
+- **Prediction:** at QP steps 0 to 2 (QP 16, 22, 28 for H.264 and HEVC; 64, 96,
+  128 for AV1) the drop, pooled over the three codecs at each step, is below
+  5 points.
+- **Falsified if:** the pooled drop is 10 points or more at any of these steps.
+
+### P1b: the highest QP breaks the policy
+
+- **Prediction:** at QP step 5 (QP 46; 224 for AV1) the drop is at least
+  15 points for every codec.
+- **Falsified if:** the drop is below 5 points for any codec.
+
+### P1c: chroma subsampling alone is harmless
+
+- **Prediction:** the 4:2:0 round trip without a codec has a drop below
+  5 points.
+- **Falsified if:** its drop is 10 points or more.
+- **Why it matters:** at 96 px the colour conversion alone already costs more
+  PSNR than a codec at QP 16 adds, so it has to be separated from the codec.
+
+## P2: a hardware codec in front of a frozen policy, stage B (registered 2026-12-15)
+
+Registered before the first full run of `configs/experiments/p2_policy_libero.yaml`
+and before any P1 condition had finished. Same harness as P1; the policy is the
+public `lerobot/smolvla_libero` checkpoint on the ten `libero_spatial` tasks,
+50 episodes each, with both 360 px cameras coded as separate streams. The
+conventions of P1 apply (reference `none`, drop in percentage points, conditions
+compared as independent samples). P2a to P2c are confirmatory for this policy,
+suite and machine only.
+
+Known at registration: a 1-episode smoke test succeeded; 4 of 4 episodes of
+task 0 succeeded with frames untouched; 7 of 8 episodes of tasks 0 and 1
+succeeded with HEVC at QP 28, at about 40 dB (agent view) and 36 to 37 dB
+(wrist camera) RGB PSNR. No baseline success rate has been measured.
+
+### P2a: no loss at moderate QP
+
+- **Prediction:** at QP steps 0 to 2 the drop, pooled over the three codecs at
+  each step, is below 5 points.
+- **Falsified if:** the pooled drop is 10 points or more at any of these steps.
+
+### P2b: the highest QP breaks the policy
+
+- **Prediction:** at QP step 5 (QP 46; 224 for AV1) the drop is at least
+  15 points for every codec.
+- **Falsified if:** the drop is below 5 points for any codec.
+
+### P2c: chroma subsampling alone is harmless
+
+- **Prediction:** the 4:2:0 round trip without a codec has a drop below
+  5 points.
+- **Falsified if:** its drop is 10 points or more.
+
 ## Results log
 
 | ID | Status | Date | Commit | Note |
@@ -151,3 +235,9 @@ R2d are confirmatory for this content and machine only.
 | R2b | open | | | |
 | R2c | open | | | |
 | R2d | open | | | |
+| P1a | open | | | |
+| P1b | open | | | |
+| P1c | open | | | |
+| P2a | open | | | |
+| P2b | open | | | |
+| P2c | open | | | |

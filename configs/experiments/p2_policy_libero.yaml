@@ -1,0 +1,61 @@
+# P2: a hardware codec between simulator and policy, stage B (LIBERO).
+# Tests P2a to P2c (HYPOTHESES.md). Same harness and runner as P1, on
+# 3D-rendered frames from two cameras and a vision-language-action policy.
+id: p2_policy_libero
+runner: policy
+hypotheses: [P2a, P2b, P2c]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  env: {MUJOCO_GL: egl}        # MuJoCo renders on the GPU without a display
+  lerobot_args:
+    - --policy.path=lerobot/smolvla_libero
+    - --env.type=libero
+    - --env.task=libero_spatial          # the suite's 10 tasks
+    - --policy.device=cuda
+    # The checkpoint names its cameras differently from the environment.
+    - '--rename_map={"observation.images.image":"observation.images.camera1","observation.images.image2":"observation.images.camera2"}'
+  seed: 1000                   # episode i of every task starts from seed 1000 + i
+  episodes: 50                 # per task, the usual LIBERO protocol: 500 per condition
+  # One NVENC session per camera and environment: 2 cameras x 4 environments = 8.
+  batch_size: 4
+  source_px: 360               # agent view and wrist camera, both 360 x 360
+  fps: 20
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  chroma: yuv420p
+  keyframes: episode_start     # one keyframe at reset, then P-frames; no B-frames, no delay
+  embed: {mode: none, value: null}   # 360 px is above NVENC's minimum
+  decoder: nvdec
+
+controls:
+  - none
+  - chroma
+
+grid:
+  codec: [h264, hevc, av1]
+  qp_step: [0, 1, 2, 3, 4, 5]  # the ladders of P1 and of grid_v01_qp (E1)
+  qp:
+    h264: [16, 22, 28, 34, 40, 46]
+    hevc: [16, 22, 28, 34, 40, 46]
+    av1: [64, 96, 128, 160, 192, 224]
+# 2 controls + 3 * 6 = 20 conditions of 500 episodes
+
+measure:
+  metrics:
+    - success_rate
+    - bpp_source               # both cameras together
+    - psnr_rgb
+    - encode_ms_per_frame
+    - decode_ms_per_frame
+
+output:
+  runs: cache/p2/
+  csv: results/p2_policy_libero.csv
+  episodes_csv: results/p2_policy_libero_episodes.csv
+  manifest: results/p2_policy_libero.manifest.json
+  figure: results/fig_p2_policy_libero.png

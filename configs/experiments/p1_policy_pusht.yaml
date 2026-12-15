@@ -1,0 +1,63 @@
+# P1: a hardware codec between simulator and policy, stage A (PushT).
+# Tests P1a to P1c (HYPOTHESES.md). Does the policy's success rate change when
+# every camera frame it sees has been through NVENC and a decoder?
+id: p1_policy_pusht
+runner: policy
+hypotheses: [P1a, P1b, P1c]
+
+workload:
+  # LeRobot runs in an environment of its own (envs/lerobot/requirements.in);
+  # the evaluation is LeRobot's stock lerobot-eval with the frames replaced.
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  lerobot_args:
+    - --policy.path=lerobot/diffusion_pusht
+    - --env.type=pusht
+    - --policy.device=cuda
+  seed: 1000                   # episode i starts from seed 1000 + i in every condition
+  episodes: 500
+  # One NVENC session per camera and environment, and this GPU allows 8 at once.
+  batch_size: 8
+  source_px: 96
+  fps: 10
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp        # the same QP for the keyframe and every P-frame
+  chroma: yuv420p
+  keyframes: episode_start     # one keyframe at reset, then P-frames; no B-frames, no delay
+  # NVENC rejects 96 px (minimum 160 px for H.264, 144 px for HEVC and AV1 here).
+  # The frame sits top-left in a 160 px picture padded by edge replication, and
+  # the decoded picture is cropped. Rates are counted per source pixel.
+  embed: {mode: pad, value: 160}
+  decoder: nvdec               # bit-identical to software decode on the frames checked
+
+controls:
+  - none                       # frames untouched: the reference for every comparison
+  - chroma                     # RGB -> YUV 4:2:0 -> RGB, no codec
+
+grid:
+  codec: [h264, hevc, av1]
+  qp_step: [0, 1, 2, 3, 4, 5]  # index into the ladder below; the ladders of grid_v01_qp (E1)
+  qp:
+    h264: [16, 22, 28, 34, 40, 46]      # range 0-51
+    hevc: [16, 22, 28, 34, 40, 46]      # range 0-51
+    av1: [64, 96, 128, 160, 192, 224]   # range 0-255
+# 2 controls + 3 * 6 = 20 conditions of 500 episodes
+
+measure:
+  metrics:
+    - success_rate             # with a 95 % Wilson interval
+    - avg_max_reward
+    - bpp_source               # bits per source pixel, frames up to the end of each episode
+    - psnr_rgb                 # source frame against the frame the policy received
+    - encode_ms_per_frame
+    - decode_ms_per_frame
+
+output:
+  runs: cache/p1/              # one directory per condition; a finished condition is not re-run
+  csv: results/p1_policy_pusht.csv
+  episodes_csv: results/p1_policy_pusht_episodes.csv
+  manifest: results/p1_policy_pusht.manifest.json
+  figure: results/fig_p1_policy_pusht.png
