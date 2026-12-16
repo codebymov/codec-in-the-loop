@@ -1,0 +1,364 @@
+{
+  "experiment": "p1_policy_pusht",
+  "reference": {
+    "successes": 293,
+    "episodes": 500,
+    "success_rate": 0.586
+  },
+  "chroma": {
+    "condition": "chroma_yuv420p",
+    "psnr_rgb": 40.76678524129946,
+    "episodes": 500,
+    "successes": 251,
+    "success_rate": 0.502,
+    "drop_points": 8.399999999999997,
+    "drop_lo": 2.2479724317912844,
+    "drop_hi": 14.55202756820871
+  },
+  "cells": [
+    {
+      "condition": "av1_qp64_yuv420p_pad160",
+      "codec": "av1",
+      "qp": 64,
+      "qp_step": 0,
+      "bpp_source": 0.09310184750017565,
+      "psnr_rgb": 39.260994093476434,
+      "episodes": 500,
+      "successes": 271,
+      "success_rate": 0.542,
+      "drop_points": 4.399999999999993,
+      "drop_lo": -1.7410275101158836,
+      "drop_hi": 10.541027510115871
+    },
+    {
+      "condition": "av1_qp96_yuv420p_pad160",
+      "codec": "av1",
+      "qp": 96,
+      "qp_step": 1,
+      "bpp_source": 0.07655177211991065,
+      "psnr_rgb": 38.48616479924075,
+      "episodes": 500,
+      "successes": 266,
+      "success_rate": 0.532,
+      "drop_points": 5.399999999999993,
+      "drop_lo": -0.7456549333655307,
+      "drop_hi": 11.545654933365517
+    },
+    {
+      "condition": "av1_qp128_yuv420p_pad160",
+      "codec": "av1",
+      "qp": 128,
+      "qp_step": 2,
+      "bpp_source": 0.061239605511589607,
+      "psnr_rgb": 36.982221072765256,
+      "episodes": 500,
+      "successes": 219,
+      "success_rate": 0.438,
+      "drop_points": 14.799999999999997,
+      "drop_lo": 8.671998015666116,
+      "drop_hi": 20.92800198433388
+    },
+    {
+      "condition": "av1_qp160_yuv420p_pad160",
+      "codec": "av1",
+      "qp": 160,
+      "qp_step": 3,
+      "bpp_source": 0.04931825832348869,
+      "psnr_rgb": 34.88812987564211,
+      "episodes": 500,
+      "successes": 159,
+      "success_rate": 0.318,
+      "drop_points": 26.799999999999997,
+      "drop_lo": 20.858386804915686,
+      "drop_hi": 32.74161319508431
+    },
+    {
+      "condition": "av1_qp192_yuv420p_pad160",
+      "codec": "av1",
+      "qp": 192,
+      "qp_step": 4,
+      "bpp_source": 0.03888782619716159,
+      "psnr_rgb": 32.13711412866376,
+      "episodes": 500,
+      "successes": 66,
+      "success_rate": 0.132,
+      "drop_points": 45.4,
+      "drop_lo": 40.161407272940565,
+      "drop_hi": 50.63859272705943
+    },
+    {
+      "condition": "av1_qp224_yuv420p_pad160",
+      "codec": "av1",
+      "qp": 224,
+      "qp_step": 5,
+      "bpp_source": 0.03045509059840565,
+      "psnr_rgb": 28.433521575255526,
+      "episodes": 500,
+      "successes": 9,
+      "success_rate": 0.018,
+      "drop_points": 56.8,
+      "drop_lo": 52.32810633400122,
+      "drop_hi": 61.271893665998775
+    },
+    {
+      "condition": "h264_qp16_yuv420p_pad160",
+      "codec": "h264",
+      "qp": 16,
+      "qp_step": 0,
+      "bpp_source": 0.17154067215045204,
+      "psnr_rgb": 40.138528318784864,
+      "episodes": 500,
+      "successes": 260,
+      "success_rate": 0.52,
+      "drop_points": 6.599999999999994,
+      "drop_lo": 0.45044572932313454,
+      "drop_hi": 12.749554270676853
+    },
+    {
+      "condition": "h264_qp22_yuv420p_pad160",
+      "codec": "h264",
+      "qp": 22,
+      "qp_step": 1,
+      "bpp_source": 0.10507300662001878,
+      "psnr_rgb": 39.22164508693211,
+      "episodes": 500,
+      "successes": 243,
+      "success_rate": 0.486,
+      "drop_points": 9.999999999999998,
+      "drop_lo": 3.84917148214974,
+      "drop_hi": 16.150828517850258
+    },
+    {
+      "condition": "h264_qp28_yuv420p_pad160",
+      "codec": "h264",
+      "qp": 28,
+      "qp_step": 2,
+      "bpp_source": 0.07053614485479871,
+      "psnr_rgb": 37.218541241374965,
+      "episodes": 500,
+      "successes": 198,
+      "success_rate": 0.396,
+      "drop_points": 18.999999999999993,
+      "drop_lo": 12.915861966062893,
+      "drop_hi": 25.084138033937094
+    },
+    {
+      "condition": "h264_qp34_yuv420p_pad160",
+      "codec": "h264",
+      "qp": 34,
+      "qp_step": 3,
+      "bpp_source": 0.0475897198302873,
+      "psnr_rgb": 34.5534782412064,
+      "episodes": 500,
+      "successes": 118,
+      "success_rate": 0.236,
+      "drop_points": 35.0,
+      "drop_lo": 29.299748474321504,
+      "drop_hi": 40.700251525678496
+    },
+    {
+      "condition": "h264_qp40_yuv420p_pad160",
+      "codec": "h264",
+      "qp": 40,
+      "qp_step": 4,
+      "bpp_source": 0.030610874551651707,
+      "psnr_rgb": 31.486144652971273,
+      "episodes": 500,
+      "successes": 70,
+      "success_rate": 0.14,
+      "drop_points": 44.599999999999994,
+      "drop_lo": 39.31887101767055,
+      "drop_hi": 49.881128982329436
+    },
+    {
+      "condition": "h264_qp46_yuv420p_pad160",
+      "codec": "h264",
+      "qp": 46,
+      "qp_step": 5,
+      "bpp_source": 0.02516924520351139,
+      "psnr_rgb": 28.345598565843858,
+      "episodes": 500,
+      "successes": 24,
+      "success_rate": 0.048,
+      "drop_points": 53.79999999999999,
+      "drop_lo": 49.093550637688736,
+      "drop_hi": 58.506449362311244
+    },
+    {
+      "condition": "hevc_qp16_yuv420p_pad160",
+      "codec": "hevc",
+      "qp": 16,
+      "qp_step": 0,
+      "bpp_source": 0.13182118263586137,
+      "psnr_rgb": 40.19886357930284,
+      "episodes": 500,
+      "successes": 269,
+      "success_rate": 0.538,
+      "drop_points": 4.799999999999994,
+      "drop_lo": -1.3430289857691609,
+      "drop_hi": 10.943028985769148
+    },
+    {
+      "condition": "hevc_qp22_yuv420p_pad160",
+      "codec": "hevc",
+      "qp": 22,
+      "qp_step": 1,
+      "bpp_source": 0.10112686218336048,
+      "psnr_rgb": 39.43554103143386,
+      "episodes": 500,
+      "successes": 245,
+      "success_rate": 0.49,
+      "drop_points": 9.599999999999998,
+      "drop_lo": 3.4485719277553084,
+      "drop_hi": 15.751428072244687
+    },
+    {
+      "condition": "hevc_qp28_yuv420p_pad160",
+      "codec": "hevc",
+      "qp": 28,
+      "qp_step": 2,
+      "bpp_source": 0.0712502633529406,
+      "psnr_rgb": 37.81819605727036,
+      "episodes": 500,
+      "successes": 211,
+      "success_rate": 0.422,
+      "drop_points": 16.4,
+      "drop_lo": 10.286056539352035,
+      "drop_hi": 22.513943460647962
+    },
+    {
+      "condition": "hevc_qp34_yuv420p_pad160",
+      "codec": "hevc",
+      "qp": 34,
+      "qp_step": 3,
+      "bpp_source": 0.05296606356620294,
+      "psnr_rgb": 35.14575872331192,
+      "episodes": 500,
+      "successes": 134,
+      "success_rate": 0.268,
+      "drop_points": 31.799999999999994,
+      "drop_lo": 25.99376671498638,
+      "drop_hi": 37.60623328501361
+    },
+    {
+      "condition": "hevc_qp40_yuv420p_pad160",
+      "codec": "hevc",
+      "qp": 40,
+      "qp_step": 4,
+      "bpp_source": 0.03628884295811804,
+      "psnr_rgb": 31.55536570214885,
+      "episodes": 500,
+      "successes": 65,
+      "success_rate": 0.13,
+      "drop_points": 45.599999999999994,
+      "drop_lo": 40.37224238052298,
+      "drop_hi": 50.82775761947701
+    },
+    {
+      "condition": "hevc_qp46_yuv420p_pad160",
+      "codec": "hevc",
+      "qp": 46,
+      "qp_step": 5,
+      "bpp_source": 0.029199418031020385,
+      "psnr_rgb": 28.01995719601169,
+      "episodes": 500,
+      "successes": 15,
+      "success_rate": 0.03,
+      "drop_points": 55.599999999999994,
+      "drop_lo": 51.03102180701198,
+      "drop_hi": 60.16897819298801
+    }
+  ],
+  "pooled_by_qp_step": [
+    {
+      "qp_step": 0,
+      "codecs": [
+        "av1",
+        "h264",
+        "hevc"
+      ],
+      "episodes": 1500,
+      "successes": 800,
+      "success_rate": 0.5333333333333333,
+      "drop_points": 5.266666666666664,
+      "drop_lo": 0.2652707716819078,
+      "drop_hi": 10.26806256165142
+    },
+    {
+      "qp_step": 1,
+      "codecs": [
+        "av1",
+        "h264",
+        "hevc"
+      ],
+      "episodes": 1500,
+      "successes": 754,
+      "success_rate": 0.5026666666666667,
+      "drop_points": 8.333333333333325,
+      "drop_lo": 3.329111608192604,
+      "drop_hi": 13.337555058474045
+    },
+    {
+      "qp_step": 2,
+      "codecs": [
+        "av1",
+        "h264",
+        "hevc"
+      ],
+      "episodes": 1500,
+      "successes": 628,
+      "success_rate": 0.4186666666666667,
+      "drop_points": 16.733333333333327,
+      "drop_lo": 11.74604952458161,
+      "drop_hi": 21.720617142085047
+    },
+    {
+      "qp_step": 3,
+      "codecs": [
+        "av1",
+        "h264",
+        "hevc"
+      ],
+      "episodes": 1500,
+      "successes": 411,
+      "success_rate": 0.274,
+      "drop_points": 31.199999999999996,
+      "drop_lo": 26.32821113101152,
+      "drop_hi": 36.07178886898847
+    },
+    {
+      "qp_step": 4,
+      "codecs": [
+        "av1",
+        "h264",
+        "hevc"
+      ],
+      "episodes": 1500,
+      "successes": 201,
+      "success_rate": 0.134,
+      "drop_points": 45.199999999999996,
+      "drop_lo": 40.55115985103094,
+      "drop_hi": 49.84884014896905
+    },
+    {
+      "qp_step": 5,
+      "codecs": [
+        "av1",
+        "h264",
+        "hevc"
+      ],
+      "episodes": 1500,
+      "successes": 48,
+      "success_rate": 0.032,
+      "drop_points": 55.39999999999999,
+      "drop_lo": 50.9917048035928,
+      "drop_hi": 59.80829519640718
+    }
+  ],
+  "verdicts": {
+    "P1a": "falsified",
+    "P1b": "supported",
+    "P1c": "inconclusive"
+  },
+  "conditions_missing": []
+}

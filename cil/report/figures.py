@@ -392,7 +392,10 @@ def policy_success(rows: list[dict], path: Path, title: str, note: str = "") -> 
         if not drawn and ref is None:
             _empty(ax, "no successful rows")
         if metric == "bpp_source" and xs:  # the band alone would set the limits of a log axis
-            ax.set_xlim(min(xs) / 1.4, max(xs) * 1.4)
+            lo, hi = min(xs) / 1.4, max(xs) * 1.4
+            ax.set_xlim(lo, hi)
+            ticks = [t for t in (0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0) if lo <= t <= hi]
+            ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
         ax.set_ylim(0, 100)
     handles = [
         Line2D([], [], color=colour, marker=marker, linestyle=dash, markersize=5, label=name)

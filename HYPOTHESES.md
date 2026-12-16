@@ -235,9 +235,9 @@ succeeded with HEVC at QP 28, at about 40 dB (agent view) and 36 to 37 dB
 | R2b | open | | | |
 | R2c | open | | | |
 | R2d | open | | | |
-| P1a | open | | | |
-| P1b | open | | | |
-| P1c | open | | | |
+| P1a | falsified | 2026-12-16 | 7fe0161 | pooled drops 5.3, 8.3, 16.7 points at QP steps 0-2 |
+| P1b | supported | 2026-12-16 | 7fe0161 | drops 53.8-56.8 points at step 5 |
+| P1c | inconclusive | 2026-12-16 | 7fe0161 | drop 8.4 points (2.2 to 14.6) |
 | P2a | open | | | |
 | P2b | open | | | |
 | P2c | open | | | |

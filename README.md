@@ -400,6 +400,103 @@ Known problems:
 - The manifest records `dirty: True` because the CSV is written before the
   manifest; the code tree was clean at `dd4bb27`.
 
+## Results (P1: a hardware codec in front of a robot policy, PushT)
+
+E2 asked whether coded frames still show the right physics. P1 asks the question
+that matters to anyone who trains or runs a policy on video: does the policy
+still do its task? Every camera frame a frozen policy receives goes through
+NVENC and a decoder first, frame by frame as a robot would see it (a keyframe at
+the start of the episode, then P-frames, no B-frames, no encoder delay). The
+simulator itself never sees a decoded frame. Predictions P1a to P1c were
+registered in `HYPOTHESES.md` (commit `b1cbb48`; see the known problems below
+for its timing).
+
+Setup: the public `lerobot/diffusion_pusht` policy on `gym-pusht` (96 x 96 px,
+10 fps, up to 300 steps), evaluated by LeRobot 0.7.1's own `lerobot-eval`, with
+only the images replaced (`cil/policy/`). 500 episodes per condition, seeds
+1000 to 1499 in every condition, 8 environments in parallel (the GPU allows 8
+NVENC sessions at once). Constant QP at the ladders of E1's constant-QP grid,
+preset P4, 4:2:0. NVENC refuses 96 px pictures (its minimum here is 160 px for
+H.264 and 144 px for HEVC and AV1), so each frame is placed in a 160 px picture
+padded by edge replication and cropped after decoding; rates are bits per
+*source* pixel. Two controls: frames untouched, and a 4:2:0 round trip without
+any codec. 20 conditions, 10,000 episodes, none failed
+(`results/p1_policy_pusht.csv`, per episode in `results/p1_policy_pusht_episodes.csv`).
+
+![P1: PushT success against rate and against PSNR](results/fig_p1_policy_pusht.png)
+
+Task success (95 % Wilson interval). Frames untouched: **58.6 %** (54.2 to 62.8).
+4:2:0 round trip without a codec: **50.2 %** (45.8 to 54.6), at 40.8 dB RGB PSNR.
+
+| QP step | H.264 | HEVC | AV1 | Mean RGB PSNR |
+|---|---|---|---|---|
+| 0 (QP 16; AV1 64) | 52.0 %, 0.172 bpp | 53.8 %, 0.132 bpp | 54.2 %, 0.093 bpp | 39.9 dB |
+| 1 (QP 22; AV1 96) | 48.6 %, 0.105 bpp | 49.0 %, 0.101 bpp | 53.2 %, 0.077 bpp | 39.0 dB |
+| 2 (QP 28; AV1 128) | 39.6 %, 0.071 bpp | 42.2 %, 0.071 bpp | 43.8 %, 0.061 bpp | 37.3 dB |
+| 3 (QP 34; AV1 160) | 23.6 %, 0.048 bpp | 26.8 %, 0.053 bpp | 31.8 %, 0.049 bpp | 34.9 dB |
+| 4 (QP 40; AV1 192) | 14.0 %, 0.031 bpp | 13.0 %, 0.036 bpp | 13.2 %, 0.039 bpp | 31.7 dB |
+| 5 (QP 46; AV1 224) | 4.8 %, 0.025 bpp | 3.0 %, 0.029 bpp | 1.8 %, 0.030 bpp | 28.3 dB |
+
+Registered predictions ("drop" is the untouched success rate minus the
+condition's, in percentage points; pooled over the three codecs at a QP step):
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| P1a | Pooled drop below 5 points at QP steps 0 to 2 (falsified at 10 or more) | 5.3 (0.3 to 10.3), 8.3 (3.3 to 13.3) and 16.7 (11.7 to 21.7) | falsified |
+| P1b | Drop of at least 15 points at QP step 5 for every codec (falsified below 5) | 53.8, 55.6 and 56.8 | supported |
+| P1c | 4:2:0 round trip alone: drop below 5 points (falsified at 10 or more) | 8.4 (2.2 to 14.6) | inconclusive |
+
+What this says, for this policy and task:
+
+- **Success falls steadily with QP; it is not flat until harsh settings.** The
+  expectation in `docs/PLAN.md`, taken from studies of offline training loss
+  and action recognition, does not hold for a closed-loop policy on 96 px
+  frames. At QP 28, a setting often treated as "good quality", a quarter to a
+  third of the successes are lost.
+- **Success follows PSNR, whichever the codec.** Against RGB PSNR the three
+  codecs lie on one line, from about 53 % at 40 dB to 3 % at 28 dB. Against
+  rate they do not: **AV1 keeps the most success per bit**. At about 0.07 to
+  0.08 bpp AV1 keeps 53.2 %, where H.264 and HEVC keep 40 to 42 %.
+- **At the mildest settings the loss is colour conversion, not coding.** The
+  4:2:0 round trip alone already lands at 40.8 dB and 50.2 %, and QP step 0 of
+  every codec is level with it (52 to 54 %, 40 dB). The codec adds damage of its
+  own from QP 28 (AV1 128) on. Its size is not settled: P1c is inconclusive,
+  and the interval of the drop runs from 2 to 15 points.
+- **The cost of coding is small next to the control loop.** NVENC took 0.23
+  to 0.26 ms a frame and decode with conversion back to RGB 0.80 to 0.85 ms.
+  One step of 8 environments and the policy takes about 150 ms, of which
+  coding 8 frames is about 8 ms; a coded condition took 47.4 to 48.8 minutes
+  against 46.6 for the 4:2:0 control.
+
+The chroma result is unexpected: the policy was trained on `lerobot/pusht`,
+whose images are stored as AV1 4:2:0 video (dataset metadata as of
+2026-12-16; the version used for training was not checked). The likely
+difference is the conversion: this benchmark converts with BT.601 limited
+range, box-average downsampling and bilinear upsampling, which need not match
+what the training decoder did. A 4:4:4 arm and a repeat of the untouched
+condition are planned to separate the chroma effect from run-to-run spread.
+
+Known problems:
+
+- The untouched condition through the wrapper (58.6 %) matches stock
+  `lerobot-eval` at batch size 20 run before the sweep (58.8 %, 294 of 500).
+  Both are below the model card's 65.4 % (500 episodes); the cause was not
+  found. Every comparison here is against the untouched condition of the same
+  run.
+- Runs are not reproducible episode by episode: two stock runs with the same
+  seeds gave a different success for 3 of 8 episodes and different rewards for
+  all 8. Conditions are compared
+  as independent samples, and the intervals above assume that.
+- `bpp_source` counts the bits of all frames of an episode over the source
+  pixels, so the padding NVENC needs is paid for. Rates at 96 px are therefore
+  higher than a codec would need for the same content at its native size.
+- The sweep was started at 09:24 on 2026-12-15 from the working tree that
+  became commit `7fe0161`, and the hypotheses were committed at 09:39, before
+  any condition had finished. During the first condition the wrapper gained a
+  task name per stream; nothing it measures changed. The manifest records
+  `dirty: True` for that reason.
+- One policy, one task, one GPU. Stage B (LIBERO, 360 px, two cameras) follows.
+
 ## Licence
 
 MIT. NVIDIA SDK headers and sources are not part of this repository.
