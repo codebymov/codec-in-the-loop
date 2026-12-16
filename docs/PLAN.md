@@ -122,7 +122,7 @@ same codec-in-the-loop protocol but compares against JPEG only.
 
 - Nsight Systems is not installed and installing it needs root; the profiler
   trace each track requires has no tool yet.
-- Hypothesis statuses in `HYPOTHESES.md` are still `open`.
+- Hypothesis statuses in `HYPOTHESES.md` were set on 2026-12-16 (P2 is still `open`).
 - The contact-timing metric should be replaced or dropped before it carries a
   claim.
 - The H.264 thin-edge error and the B-frame result are side checks on a few

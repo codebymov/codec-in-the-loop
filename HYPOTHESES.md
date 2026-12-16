@@ -235,18 +235,23 @@ succeeded with HEVC at QP 28, at about 40 dB (agent view) and 36 to 37 dB
 
 ## Results log
 
+Statuses were set on 2026-12-16 from the numbers in `README.md`. A prediction
+counts as supported only when every part of it holds; when a part fails without
+meeting the falsification criterion, the status is inconclusive. The commit is
+the code the result was measured with.
+
 | ID | Status | Date | Commit | Note |
 |----|--------|------|--------|------|
-| H0 | open | | | |
-| H1 | open | | | |
-| H2 | open | | | |
-| H3 | open | | | |
-| H4 | open | | | |
-| H5 | open | | | |
-| R2a | open | | | |
-| R2b | open | | | |
-| R2c | open | | | |
-| R2d | open | | | |
+| H0 | inconclusive | 2026-12-16 | 179fe2a | 1024 px, 4 and 12 streams: 5.0-6.6x (predicted >= 3x). 256 px, 1 stream: 1.46x H.264, 1.11x HEVC, 1.60x AV1 (predicted < 1.5x; AV1 just above, far from the 2.5x that falsifies) |
+| H1 | supported | 2026-12-16 | 179fe2a | copies take 90-93 % of round-trip time at 1024 px by the timer, 65-83 % by the throughput estimate (predicted >= 30 %); one CUDA context per stream |
+| H2 | falsified | 2026-12-16 | 31f235b, 89b1d95 | B-frames never reach -15 % and are worse than -5 % in 6 of 10 VBR and all 10 constant-QP conditions. AV1 vs HEVC: -23 to -26 % on the constant-QP grid, but -1.8 % (IPPP, 1024 px) on the VBR grid |
+| H3 | inconclusive | 2026-12-16 | 31f235b, 89b1d95 | VMAF tracks position error more strongly than PSNR-Y, not less (VBR -0.165 vs -0.063; QP -0.102 vs -0.065), but 29 and 36 of 60 cells at 256 px are "VMAF >= 80, physics broken"; half of those rest on the contact-timing metric |
+| H4 | inconclusive | 2026-12-16 | 31f235b, 89b1d95 | VBR: 4:2:0 worse at 256 px at 5 of 6 rates, as predicted, but also (by 0.04 points) at 1024 px. Constant QP at equal bpp: differ at 256 px only from 0.05 bpp up |
+| H5 | inconclusive | 2026-12-16 | 31f235b, 89b1d95 | VBR: neither metric reaches 2x its floor. Constant QP: 3 of 20 configurations cross, velocity first once, same step once, position first once |
+| R2a | supported | 2026-12-16 | dd4bb27 | 6-21 % in all 12 combinations (predicted <= 25 %) |
+| R2b | supported | 2026-12-16 | dd4bb27 | clip slowdown 0.27-0.39 of the single-frame slowdown (predicted < 0.5) |
+| R2c | inconclusive | 2026-12-16 | dd4bb27 | met at 256 px (0.59-1.24x) and for H.264 at 1024 px (2.19x); HEVC 1.77x and AV1 1.93x fall between 1.2x and 2x |
+| R2d | supported | 2026-12-16 | dd4bb27 | 5.8-9.0x (predicted >= 3x) |
 | P1a | falsified | 2026-12-16 | 7fe0161 | pooled drops 5.3, 8.3, 16.7 points at QP steps 0-2 |
 | P1b | supported | 2026-12-16 | 7fe0161 | drops 53.8-56.8 points at step 5 |
 | P1c | inconclusive | 2026-12-16 | 7fe0161 | drop 8.4 points (2.2 to 14.6) |

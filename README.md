@@ -84,8 +84,7 @@ PyNvVideoCodec 2.2.4. 592 clips (74 levels x 4 rollouts x random and teacher
 policy, 256 frames at 30 fps). 120 of 144 cells ran; the 24 AV1 4:4:4 cells were
 dropped by the capability probe. E1 has 71,040 rows and E2 70,760, none failed.
 Everything below is read from the files in `results/`; intervals are 95 %
-bootstrap intervals over clips. Hypothesis statuses in `HYPOTHESES.md` have not
-been set yet. E0 is reported in its own section below.
+bootstrap intervals over clips. E0 is reported in its own section below.
 
 **The rate grid did not take effect as designed.** With VBR at preset P4 the
 encoders do not spend the bits this content is offered: at 1024 px the actual
