@@ -460,7 +460,7 @@ What this says, for this policy and task:
   4:2:0 round trip alone already lands at 40.8 dB and 50.2 %, and QP step 0 of
   every codec is level with it (52 to 54 %, 40 dB). The codec adds damage of its
   own from QP 28 (AV1 128) on. Its size is not settled: P1c is inconclusive,
-  and the interval of the drop runs from 2 to 15 points.
+  and the interval of the drop runs from 2 to 15 points (X3, below, narrows it).
 - **The cost of coding is small next to the control loop.** NVENC took 0.23
   to 0.26 ms a frame and decode with conversion back to RGB 0.80 to 0.85 ms.
   One step of 8 environments and the policy takes about 150 ms, of which
@@ -472,8 +472,38 @@ whose images are stored as AV1 4:2:0 video (dataset metadata as of
 2026-12-16; the version used for training was not checked). The likely
 difference is the conversion: this benchmark converts with BT.601 limited
 range, box-average downsampling and bilinear upsampling, which need not match
-what the training decoder did. A 4:4:4 arm and a repeat of the untouched
-condition are planned to separate the chroma effect from run-to-run spread.
+what the training decoder did.
+
+**Follow-up (X3, exploratory): the loss at mild settings is chroma subsampling.**
+X3 was registered after these results were seen (`HYPOTHESES.md`). It adds six
+conditions of 500 episodes with the same seeds: a repeat of both controls, a
+4:4:4 round trip (colour conversion without subsampling), and HEVC 4:4:4 at
+QP 16, 22 and 28. The results are in `results/x3_policy_pusht_chroma.csv`.
+
+| Condition | P1 | X3 | RGB PSNR | bpp |
+|---|---|---|---|---|
+| Frames untouched | 58.6 % | 56.4 % | | |
+| 4:2:0 round trip | 50.2 % | 50.4 % | 40.8 dB | |
+| 4:4:4 round trip | | 61.0 % | 65.3 dB | |
+| HEVC QP 16 | 53.8 % (4:2:0) | 60.2 % (4:4:4) | 40.2 / 49.3 dB | 0.132 / 0.154 |
+| HEVC QP 22 | 49.0 % (4:2:0) | 57.6 % (4:4:4) | 39.4 / 44.5 dB | 0.101 / 0.114 |
+| HEVC QP 28 | 42.2 % (4:2:0) | 50.4 % (4:4:4) | 37.8 / 39.7 dB | 0.071 / 0.077 |
+
+Both controls repeat closely: the untouched condition moved by 2.2 points
+(-3.9 to 8.3), and the 4:2:0 round trip by 0.2. Pooled over the two runs, the
+4:2:0 round trip costs **7.2 points** (2.8 to 11.6) against the untouched
+57.5 %. The 4:4:4 round trip costs nothing measurable (-3.5, from -8.8 to 1.8).
+At each QP, HEVC 4:4:4 keeps 6.4 to 8.6 points more success than HEVC 4:2:0,
+and every interval excludes zero. At QP 16 and 22, 4:4:4 is level with the
+untouched condition. The extra chroma planes cost 8 to 17 % more bits.
+
+At similar rates, 4:4:4 is still ahead. HEVC 4:4:4 at QP 22 (0.114 bpp)
+reaches 57.6 %, against 53.8 % for HEVC 4:2:0 at QP 16 (0.132 bpp). For a
+96 px policy, then, the first thing to change is the chroma format, not the
+QP. NVENC encodes HEVC 4:4:4, but not AV1 4:4:4 on this GPU. Its H.264 4:4:4
+streams cannot be decoded by NVDEC through FFmpeg here, so HEVC is the
+practical choice. These results are exploratory: one policy, one run of each
+condition, and a design chosen after the P1 results were seen.
 
 Known problems:
 

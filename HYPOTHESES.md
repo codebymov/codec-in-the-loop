@@ -258,3 +258,4 @@ the code the result was measured with.
 | P2a | supported | 2026-12-16 | eee874d | pooled drops -1.1, -0.8, 0.5 points at QP steps 0-2 |
 | P2b | falsified | 2026-12-16 | eee874d | drops -1.0 (H.264), -2.0 (HEVC), -0.2 (AV1) at step 5, all below 5; success 85-87 % at 28-30 dB |
 | P2c | supported | 2026-12-16 | eee874d | drop -0.4 points (-4.8 to 4.0) |
+| X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |
