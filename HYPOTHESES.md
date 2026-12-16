@@ -98,6 +98,18 @@ is not confirmed.
 Report throughput per core for the NV12 to RGB kernel in `native/`.
 No threshold registered.
 
+### X3: is the PushT loss at mild settings chroma subsampling? (registered 2026-12-16)
+
+Exploratory, registered after the P1 results were seen, so it can't confirm
+anything. P1 found that a 4:2:0 round trip without a codec cost 8.4 points
+(2.2 to 14.6) and that QP step 0 of every codec was level with it. Six more
+conditions of 500 episodes (`configs/experiments/x3_policy_pusht_chroma.yaml`):
+a repeat of the untouched reference and of the 4:2:0 control, a 4:4:4 round
+trip (colour conversion without subsampling), and HEVC 4:4:4 at QP 16, 22 and
+28 against P1's HEVC 4:2:0 at the same QP. What would point to subsampling:
+the 4:4:4 conditions level with the reference while the 4:2:0 repeat drops
+again. Reported as measured, with the two references side by side.
+
 ## R2: random-access decode for training (registered 2026-12-12)
 
 Registered before any timing run of `configs/experiments/r2_random_access.yaml`.

@@ -1,0 +1,52 @@
+# X3 (exploratory): is the PushT loss at mild settings chroma subsampling?
+# Registered 2026-12-16, after the P1 results were seen (HYPOTHESES.md, X3).
+# Same harness and episodes as P1; its own untouched condition doubles as a
+# repeat of P1's, which measures the run-to-run spread.
+id: x3_policy_pusht_chroma
+runner: policy
+hypotheses: [X3]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  lerobot_args:
+    - --policy.path=lerobot/diffusion_pusht
+    - --env.type=pusht
+    - --policy.device=cuda
+  seed: 1000
+  episodes: 500
+  batch_size: 8
+  source_px: 96
+  fps: 10
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  chroma: yuv444p
+  keyframes: episode_start
+  embed: {mode: pad, value: 160}
+  # HEVC only: on this machine NVDEC through FFmpeg does not decode H.264 4:4:4
+  # and NVENC does not encode AV1 4:4:4 (checked 2026-12-15).
+  decoder: nvdec
+
+controls:
+  - none                                  # repeat of P1's reference
+  - {kind: chroma, chroma: yuv420p}       # repeat of P1's 4:2:0 control
+  - {kind: chroma, chroma: yuv444p}       # colour conversion without subsampling
+
+grid:
+  codec: [hevc]
+  qp_step: [0, 1, 2]           # the QP values where P1 saw the chroma effect and its end
+  qp:
+    hevc: [16, 22, 28]
+# 3 controls + 3 = 6 conditions of 500 episodes, about 5 hours
+
+measure:
+  metrics: [success_rate, bpp_source, psnr_rgb]
+
+output:
+  runs: cache/x3/
+  csv: results/x3_policy_pusht_chroma.csv
+  episodes_csv: results/x3_policy_pusht_chroma_episodes.csv
+  manifest: results/x3_policy_pusht_chroma.manifest.json

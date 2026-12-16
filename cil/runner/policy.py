@@ -36,7 +36,10 @@ def conditions(cfg: dict) -> list[dict]:
     """The conditions of the config, controls first, as ``Condition`` keyword arguments."""
     codec, workload = cfg["codec"], cfg["workload"]
     shared = {"chroma": codec["chroma"], "fps": float(workload["fps"])}
-    out = [{"kind": kind, **shared} for kind in cfg.get("controls", [])]
+    out = []
+    for control in cfg.get("controls", []):  # a kind, or a mapping that overrides the chroma
+        spec = {"kind": control} if isinstance(control, str) else dict(control)
+        out.append({**shared, **spec})
     grid = cfg["grid"]
     embed = codec.get("embed") or {"mode": "none", "value": None}
     for step in grid["qp_step"]:
