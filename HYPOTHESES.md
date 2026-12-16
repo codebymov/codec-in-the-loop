@@ -255,6 +255,6 @@ the code the result was measured with.
 | P1a | falsified | 2026-12-16 | 7fe0161 | pooled drops 5.3, 8.3, 16.7 points at QP steps 0-2 |
 | P1b | supported | 2026-12-16 | 7fe0161 | drops 53.8-56.8 points at step 5 |
 | P1c | inconclusive | 2026-12-16 | 7fe0161 | drop 8.4 points (2.2 to 14.6) |
-| P2a | open | | | |
-| P2b | open | | | |
-| P2c | open | | | |
+| P2a | supported | 2026-12-16 | eee874d | pooled drops -1.1, -0.8, 0.5 points at QP steps 0-2 |
+| P2b | falsified | 2026-12-16 | eee874d | drops -1.0 (H.264), -2.0 (HEVC), -0.2 (AV1) at step 5, all below 5; success 85-87 % at 28-30 dB |
+| P2c | supported | 2026-12-16 | eee874d | drop -0.4 points (-4.8 to 4.0) |

@@ -494,7 +494,86 @@ Known problems:
   any condition had finished. During the first condition the wrapper gained a
   task name per stream; nothing it measures changed. The manifest records
   `dirty: True` for that reason.
-- One policy, one task, one GPU. Stage B (LIBERO, 360 px, two cameras) follows.
+- One policy, one task, one GPU. Stage B (LIBERO, 360 px, two cameras) is below.
+
+## Results (P2: the same codecs in front of SmolVLA, LIBERO)
+
+Stage B repeats P1 with a larger policy, a different benchmark and larger
+frames. Predictions P2a to P2c were registered with P1 (commit `b1cbb48`),
+before any LIBERO baseline had been measured.
+
+Setup: the public `lerobot/smolvla_libero` policy on the ten `libero_spatial`
+tasks, 50 episodes per task (500 per condition), 4 environments in parallel.
+The agent view and the wrist camera, both 360 x 360 px at 20 fps, are coded as
+two separate streams, so no padding is needed. The QP ladders, preset, GOP
+structure and controls are the same as in P1. There were 20 conditions and
+10,000 episodes, and none failed (`results/p2_policy_libero.csv`; per-episode
+results are in `results/p2_policy_libero_episodes.csv`).
+
+![P2: LIBERO success against rate and against PSNR](results/fig_p2_policy_libero.png)
+
+Task success, with 95 % Wilson intervals. With frames untouched it is
+**84.8 %** (81.4 to 87.7); with only the 4:2:0 round trip it is **85.2 %**, at
+45.7 dB.
+
+| QP step | H.264 | HEVC | AV1 | Mean RGB PSNR |
+|---|---|---|---|---|
+| 0 (QP 16; AV1 64) | 85.2 %, 0.323 bpp | 86.4 %, 0.296 bpp | 86.0 %, 0.159 bpp | 42.4 dB |
+| 1 (QP 22; AV1 96) | 86.2 %, 0.173 bpp | 85.2 %, 0.161 bpp | 85.4 %, 0.109 bpp | 40.5 dB |
+| 2 (QP 28; AV1 128) | 84.6 %, 0.081 bpp | 84.0 %, 0.077 bpp | 84.2 %, 0.062 bpp | 37.8 dB |
+| 3 (QP 34; AV1 160) | 85.0 %, 0.036 bpp | 84.2 %, 0.033 bpp | 86.0 %, 0.033 bpp | 34.8 dB |
+| 4 (QP 40; AV1 192) | 82.4 %, 0.018 bpp | 82.8 %, 0.016 bpp | 84.8 %, 0.019 bpp | 31.8 dB |
+| 5 (QP 46; AV1 224) | 85.8 %, 0.011 bpp | 86.8 %, 0.008 bpp | 85.0 %, 0.011 bpp | 29.0 dB |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| P2a | Pooled drop below 5 points at QP steps 0 to 2 (falsified at 10 or more) | -1.1 (-4.7 to 2.5), -0.8 (-4.4 to 2.8) and 0.5 (-3.1 to 4.2) | supported |
+| P2b | Drop of at least 15 points at QP step 5 for every codec (falsified below 5) | -1.0 (-5.4 to 3.4), -2.0 (-6.3 to 2.3) and -0.2 (-4.6 to 4.2) | falsified |
+| P2c | 4:2:0 round trip alone: drop below 5 points (falsified at 10 or more) | -0.4 (-4.8 to 4.0) | supported |
+
+What this shows, for this policy and suite:
+
+- **No setting tested hurts the policy.** All 18 coded conditions lie within
+  2.5 points of the untouched rate, and every interval contains zero. The
+  harshest settings deliver about 0.01 bits per pixel and 28 to 30 dB. At those
+  settings the frames are visibly broken (below: source on the left, HEVC
+  QP 46 as delivered on the right; top row agent view, bottom row wrist
+  camera), yet the policy succeeds as often as with clean frames.
+- **The prediction I was most confident of failed.** P2b predicted a drop of at
+  least 15 points at the harshest QP, based on P1. LIBERO shows none, so a
+  QP that ruins one policy can leave another untouched. Which settings are
+  safe is a property of the policy and the task, not of the codec, and has to
+  be measured for each.
+- **Consequence for a deployment:** for this policy, AV1 at QP 224 cuts the
+  camera traffic to about 0.011 bpp (about 2.6 kbit per 360 px frame, or about
+  52 kbit/s per camera at 20 fps) at no measured cost in success.
+- **Coding costs more at 360 px but is still small.** Per frame, encode took
+  0.36 to 0.44 ms and decode with conversion to RGB took 2.1 to 2.2 ms. A coded
+  condition took 35.6 to 38.7 min, against 35.4 min for the 4:2:0 control and
+  30.6 min for the untouched run. Most of that gap is the colour conversion,
+  which runs on the CPU in this harness.
+
+![P2: source and delivered frames at HEVC QP 46](results/fig_p2_frames_hevc_qp46.png)
+
+Why the two policies differ is not tested here. Plausible factors are frame
+size (96 px against 360 px, so the same QP removes less of what matters),
+the policy (a diffusion policy that sees one small view against a
+vision-language model that sees two views), and the task (precise pushing
+against pick-and-place). Separating them would need, for example, PushT
+rendered at 360 px, or LIBERO downscaled to 96 px.
+
+Known problems:
+
+- No baseline from the model card was compared; the untouched rate, 84.8 %,
+  is this run's own reference.
+- At QP step 4, H.264 and HEVC dip to 82.4 and 82.8 %, a drop of 2.0 to
+  2.4 points. Both intervals contain zero, and step 5 is above the reference
+  again, so this is read as noise.
+- The manifest records commit `fe637ed` and `dirty: True`, because it is
+  written when the sweep ends. The sweep started at 01:29 on 2026-12-16 from
+  `eee874d`. The commits after that changed only the parsing of control
+  conditions and the figure code, not anything the sweep measures.
+- One suite (`libero_spatial`), one policy, one GPU.
 
 ## Licence
 
