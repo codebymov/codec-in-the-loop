@@ -351,6 +351,36 @@ is against the same policy's untouched run.
   5 points below the clean policy's.
 - **Falsified if:** it is 10 points or more below.
 
+## B1: breadth across LIBERO suites (registered 2026-12-17)
+
+Registered before any run of `configs/experiments/b1_libero_{object,goal,10}.yaml`;
+the three suites were only built and reset once, without a policy. P2 and P3
+used one suite, `libero_spatial`. B1 repeats their two key settings on the
+other three suites the same checkpoint was trained on: `libero_object`,
+`libero_goal` and `libero_10` (long-horizon, up to 520 steps). Same policy,
+harness and seeds; 32 episodes per task (320 per condition), so intervals are
+wider than in P2 and P3 (about ±6 points on a drop). Four conditions per
+suite: untouched at 360 px, untouched at 96 px, HEVC QP 46 at 360 px, and
+HEVC QP 34 at 96 px (padded to 160 px, as P3).
+
+### B1a: the harshest QP stays harmless at 360 px on every suite
+
+- **Prediction:** in each suite, HEVC QP 46 at 360 px costs less than 5
+  points against the untouched 360 px run.
+- **Falsified if:** it costs 10 points or more in any suite.
+
+### B1b: at 96 px a moderate QP harms every suite
+
+- **Prediction:** in each suite, HEVC QP 34 at 96 px costs at least 10 points
+  against the untouched 96 px run.
+- **Falsified if:** it costs less than 5 points in every suite.
+
+### B1c: the smaller camera alone stays harmless on every suite
+
+- **Prediction:** in each suite, the untouched 96 px run is within 5 points of
+  the untouched 360 px run.
+- **Falsified if:** it is 10 points or more below in any suite.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -386,4 +416,7 @@ the code the result was measured with.
 | T1b | open | | | |
 | T1c | open | | | |
 | T1d | open | | | |
+| B1a | open | | | |
+| B1b | open | | | |
+| B1c | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

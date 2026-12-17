@@ -1,0 +1,49 @@
+# B1: breadth. P2's and P3's key settings on another LIBERO suite (libero_10).
+# Tests B1a to B1c (HYPOTHESES.md). Same policy, harness and seeds as P2 and P3;
+# 32 episodes per task (320 per condition) to fit the time left.
+id: b1_libero_10
+runner: policy
+hypotheses: [B1a, B1b, B1c]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  env: {MUJOCO_GL: egl}
+  lerobot_args:
+    - --policy.path=lerobot/smolvla_libero
+    - --env.type=libero
+    - --env.task=libero_10
+    - --policy.device=cuda
+    - '--rename_map={"observation.images.image":"observation.images.camera1","observation.images.image2":"observation.images.camera2"}'
+  seed: 1000
+  episodes: 32                 # per task; a multiple of the batch size
+  batch_size: 4
+  source_px: 360
+  fps: 20
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  chroma: yuv420p
+  keyframes: episode_start
+  embed: {mode: none, value: null}
+  decoder: nvdec
+
+controls:
+  - none                       # reference for QP 46 at 360 px
+  - {kind: none, resize: 96}   # reference for QP 34 at 96 px
+
+conditions:
+  - {codec: hevc, qp: 46}                                          # harshest of P2: harmless on libero_spatial
+  - {codec: hevc, qp: 34, resize: 96, embed: pad, embed_value: 160} # P3: -19 points on libero_spatial
+# 4 conditions of 320 episodes
+
+measure:
+  metrics: [success_rate, bpp_source, psnr_rgb]
+
+output:
+  runs: cache/b1/10/
+  csv: results/b1_libero_10.csv
+  episodes_csv: results/b1_libero_10_episodes.csv
+  manifest: results/b1_libero_10.manifest.json
