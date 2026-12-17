@@ -8,7 +8,7 @@ frames that robot learning runs on? This benchmark measures it in three settings
 - **Closed-loop control.** Two frozen public robot policies,
   `lerobot/diffusion_pusht` (PushT) and `lerobot/smolvla_libero` (LIBERO).
   Every camera frame a policy sees is encoded and decoded first. Experiments
-  P1, P2, P3 and X3 (P4, on transport, is running).
+  P1 to P4 and X3 (T1, fine-tuning on coded frames, is running).
 - **Data loading.** Decoding straight to GPU tensors, and random access during
   training. Experiments E0 and R2.
 
@@ -18,8 +18,8 @@ written after earlier results were seen (the constant-QP grid and X3) are
 marked as such. Several predictions were falsified, and are reported that
 way.
 
-Status: v0.1 runs complete, plus P3 (2026-12-17); P4 is running. The runs
-used one machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 27,500
+Status: v0.1 runs complete, plus P3 and P4 (2026-12-17); T1 is running. The
+runs used one machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 32,500
 policy episodes and about 89,000 coded clip measurements.
 
 ![Policy success against rate and PSNR, PushT and LIBERO](results/fig_overview_policies.png)
@@ -83,11 +83,19 @@ Tables, intervals, setup and known problems for every experiment are in
    20 kbit/s per camera, LIBERO at 360 px and HEVC QP 46 keeps its full
    success (86.8 %). Reducing the camera to 96 px and coding it at QP 34 spends
    about the same (18 kbit/s) and loses 19 points.
+8. **On the link, delay and the bit count matter; the rate controller and
+   occasional losses do not.** For PushT, frames up to 200 ms late cost
+   nothing measurable, 400 ms costs 10.2 points (4.1 to 16.3). Low-delay CBR
+   lands on the constant-QP curve at the rate it actually spends. With a
+   keyframe every second, losing 5 % of P-frame packets costs 0.4 points
+   (-5.8 to 6.6); the prediction that losses would cost at least 10 (P4c) was
+   falsified. [P4](docs/RESULTS.md#results-p4-latency-cbr-and-packet-loss-in-front-of-pusht)
 
 ## Recommended settings (this machine and these workloads)
 
 | Situation | Setting | Evidence |
 |---|---|---|
+| A lossy link to a policy | Keyframe every second; keep camera-to-action latency at or below about 200 ms | P4 |
 | Streaming small camera frames (around 100 px) to a policy | HEVC 4:4:4 at QP 22 or below; avoid 4:2:0 | X3 |
 | Streaming 360 px frames to a SmolVLA-like policy | AV1 4:2:0 even at QP 224 (about 0.011 bpp, or about 30 kbit/s per camera at 20 fps), after checking with that policy | P2 |
 | A camera link with a fixed bit budget | Keep the full frame and raise the QP; do not shrink the frame to save bits | P2 against P3 |
@@ -206,12 +214,12 @@ uv pip install --python cache/envs/lerobot/bin/python -r envs/lerobot/requiremen
 uv run cil run configs/experiments/p1_policy_pusht.yaml --tiny   # 2 conditions, 8 episodes
 uv run cil run configs/experiments/p2_policy_libero.yaml         # full LIBERO sweep, about 12 h
 uv run cil run configs/experiments/p3_policy_libero_96.yaml      # LIBERO with a 96 px camera, about 5.3 h
-uv run cil run configs/experiments/p4_policy_pusht_transport.yaml # PushT with CBR, delay and loss
+uv run cil run configs/experiments/p4_policy_pusht_transport.yaml # PushT with CBR, delay and loss, about 7.6 h
 uv run cil report --experiment p2                                # analysis JSON and figure
 uv run cil report --experiment overview                          # front-page figure
 ```
 
-A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3) or 4.5 h (X3) on this machine.
+A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4) or 4.5 h (X3) on this machine.
 Every finished condition is kept under `cache/<experiment>/`, so a stopped
 sweep continues where it left off; `--conditions` runs a subset.
 
@@ -238,13 +246,12 @@ In the order I would do them:
 1. **Separate frame size from the policy.** Done in P3 (LIBERO reduced to
    96 px): frame size explains most of the difference. Rendering PushT at
    360 px would test the same thing from the other side.
-2. **Realistic transport.** Constant QP isolates the codec. A deployed robot
-   streams at a target bitrate over a link with latency and loss. P4 (running)
-   puts CBR, delay and packet loss in front of the PushT policy. Measuring the
-   end-to-end latency of a real link is still to do.
-3. **Training on coded frames.** Does a policy trained or fine-tuned on 4:2:0
-   or coded frames lose its sensitivity? This decides whether the fix is a
-   codec setting or a data augmentation.
+2. **Realistic transport.** Done in P4 for PushT (delay, CBR, random packet
+   loss). Still to do: bursty loss, and the end-to-end latency of a real link.
+3. **Training on coded frames.** Does a policy fine-tuned on coded frames lose
+   its sensitivity? This decides whether the fix is a codec setting or a data
+   augmentation. T1 (running) fine-tunes the PushT policy on clean and on
+   coded demonstrations and evaluates both.
 4. **Breadth.** Add the other LIBERO suites (object, goal, long-horizon) and a
    larger policy (pi0.5), both cut for time. Repeat each condition, and find
    why the PushT baseline is below its model card.

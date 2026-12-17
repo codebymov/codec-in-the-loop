@@ -16,6 +16,7 @@ Contents:
 - [P1 and X3: a codec in front of the PushT policy](#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht)
 - [P2: a codec in front of SmolVLA on LIBERO](#results-p2-the-same-codecs-in-front-of-smolvla-libero)
 - [P3: SmolVLA on LIBERO with a 96 px camera](#results-p3-smolvla-on-libero-with-a-96-px-camera)
+- [P4: latency, CBR and packet loss in front of PushT](#results-p4-latency-cbr-and-packet-loss-in-front-of-pusht)
 
 ## How the measurement is defined
 
@@ -637,3 +638,87 @@ Known problems:
 - The manifest records commit `0f7a27d` and `dirty: True`. It is written when
   the sweep ends; at that point the only changes were untracked files (editor
   settings and this sweep's results), not code.
+
+## Results (P4: latency, CBR and packet loss in front of PushT)
+
+P1 to P3 hold the codec at constant QP with one keyframe per episode and a
+perfect link. P4 adds what a streamed camera meets in practice: latency, a
+rate controller and lost packets. Same policy, seeds, harness and HEVC 4:2:0
+settings as P1 (96 px padded to 160 px). Predictions P4a to P4c were
+registered before the run (`HYPOTHESES.md`; the stream code had been checked
+on synthetic frames only).
+
+- **Latency:** frames untouched, but the policy receives the frame of 1, 2 or
+  4 steps ago (100, 200, 400 ms at 10 fps). The policy runs 8 actions per
+  inference on its last 2 observations.
+- **CBR:** low-delay CBR with a one-frame buffer (VBV), targeting P1's mean
+  HEVC rates at QP 22, 28 and 34 (9.3, 6.6 and 4.9 kbit/s per camera).
+- **Loss:** QP 22 with a keyframe every 10 frames (1 s), with 0, 1 and 5 % of
+  the P-frame packets dropped at random (keyframes are never dropped). A
+  frame whose packet is lost is replaced by the last decoded frame; later
+  P-frames then decode against a wrong reference until the next keyframe.
+
+10 conditions, 5,000 episodes, none failed, 7.6 h
+(`results/p4_policy_pusht_transport.csv`; per episode in
+`results/p4_policy_pusht_transport_episodes.csv`). The drop is against this
+sweep's untouched run (61.4 %) unless stated.
+
+| Condition | Success (95 % Wilson) | Drop, points | Rate, kbit/s per camera (bpp) | RGB PSNR |
+|---|---|---|---|---|
+| Untouched | 61.4 % (57.1 to 65.6) | reference | | |
+| 1 step late (100 ms) | 59.8 % (55.4 to 64.0) | 1.6 (-4.5 to 7.7) | | |
+| 2 steps late (200 ms) | 59.8 % (55.4 to 64.0) | 1.6 (-4.5 to 7.7) | | |
+| 4 steps late (400 ms) | 51.2 % (46.8 to 55.6) | 10.2 (4.1 to 16.3) | | |
+| CBR, target 9.3 kbit/s | 47.0 % (42.7 to 51.4) | 14.4 (8.3 to 20.5) | 10.3 (0.112) | 38.4 dB |
+| CBR, target 6.6 kbit/s | 48.8 % (44.4 to 53.2) | 12.6 (6.5 to 18.7) | 8.2 (0.089) | 36.9 dB |
+| CBR, target 4.9 kbit/s | 45.4 % (41.1 to 49.8) | 16.0 (9.9 to 22.1) | 6.4 (0.069) | 34.6 dB |
+| QP 22, keyframe every 10 frames | 50.2 % (45.8 to 54.6) | 11.2 (5.1 to 17.3) | 16.1 (0.175) | 39.6 dB |
+| the same, 1 % of P-frames lost | 51.0 % (46.6 to 55.4) | -0.8 (-7.0 to 5.4) against no loss | 16.2 | 38.4 dB |
+| the same, 5 % of P-frames lost | 49.8 % (45.4 to 54.2) | 0.4 (-5.8 to 6.6) against no loss | 16.2 | 35.4 dB |
+
+Measured loss was 0.9 % and 4.5 % of all packets (keyframes included); the
+decoder reported no errors.
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| P4a | 1 step late costs less than 5 points; 4 steps late at least 10 (falsified below 3 at 4 steps) | 1.6 (-4.5 to 7.7) and 10.2 (4.1 to 16.3) | supported |
+| P4b | CBR at least 5 points below P1's constant QP at the matched QP, at each rate (falsified if as good or better at all three) | 47.0 against 49.0 (QP 22), 48.8 against 42.2 (QP 28), 45.4 against 26.8 (QP 34); references 61.4 and 58.6 | inconclusive |
+| P4c | 5 % loss costs at least 10 points against no loss; 1 % less than 5 (falsified below 3 at 5 %) | 0.4 (-5.8 to 6.6) and -0.8 (-7.0 to 5.4) | falsified |
+
+What this shows, for this policy:
+
+- **Latency up to 200 ms is free; 400 ms is not.** The policy plans 8 steps
+  ahead from its last 2 frames, so a frame 1 or 2 steps old changes little.
+  At 4 steps success drops by 10 points; a plausible reason is that the
+  block and the agent have moved by the time the plan starts.
+- **The rate controller does not matter; the bits do.** CBR overshot its
+  targets by 11 to 30 %. Bytes were not recorded per frame here; in a check on
+  synthetic frames before the run, the overshoot came from the keyframe, which
+  cannot fit a one-frame buffer at these rates. At the rate it actually spent, it lands
+  on P1's constant-QP curve: 45.4 % at 0.069 bpp against 42.2 % for QP 28 at
+  0.071 bpp, and 48.8 % at 0.089 bpp against about 46 % interpolated. The
+  registered comparison, by target rate, therefore flattered CBR at the two
+  lower rates, and the prediction failed without being falsified.
+- **With a keyframe every second, losing 5 % of packets costs nothing
+  measurable.** The losses lower PSNR from 39.6 to 35.4 dB, but each one is
+  repaired within a second, and the damage is a slightly stale or smeared
+  frame. The prediction I registered assumed that losses would cost more than
+  the codec; for this policy they cost nothing measurable. More keyframes alone (QP 22 with a keyframe every 10 frames, 0.175
+  bpp) give 50.2 %, close to P1's QP 22 with one keyframe per episode (49.0 %
+  at 0.101 bpp).
+- **Coding cost is unchanged.** Encode took 0.25 to 0.27 ms and decode 0.81 to
+  0.87 ms per frame.
+
+Known problems:
+
+- The comparison with P1 (P4b) is across sweeps: the untouched runs differ by
+  2.8 points (61.4 % here, 58.6 % in P1), which is within their intervals.
+- Loss is simulated by dropping whole packets at random and holding the last
+  frame. Real links lose bursts of packets, and real receivers may use error
+  concealment or ask for a keyframe.
+- Latency was simulated without coding (frames untouched), and only in whole
+  steps of 100 ms.
+- The manifest records commit `a0eb00a`, because it is written when the
+  sweep ends. The sweep started at 10:16 from `0f7a27d`. The commits after
+  that changed the report figure and added the T1 training module, which the
+  evaluation does not import.

@@ -379,9 +379,9 @@ the code the result was measured with.
 | P3a | supported | 2026-12-17 | 0f7a27d | drops 19.0 (13.9 to 24.1) at QP 34 and 78.0 (74.1 to 81.9) at QP 46 |
 | P3b | supported | 2026-12-17 | 0f7a27d | drops -0.2 (QP 16) and 2.0 (QP 22) |
 | P3c | supported | 2026-12-17 | 0f7a27d | drop -1.6 points (-5.7 to 2.5) |
-| P4a | open | | | |
-| P4b | open | | | |
-| P4c | open | | | |
+| P4a | supported | 2026-12-17 | 0f7a27d | drops 1.6 (100 ms) and 10.2 (4.1 to 16.3; 400 ms) |
+| P4b | inconclusive | 2026-12-17 | 0f7a27d | CBR 47.0 / 48.8 / 45.4 % against P1 QP 22/28/34 at 49.0 / 42.2 / 26.8 %; not 5 points below at any rate, 2.0 below at 9.3 kbit/s; CBR overshot its targets by 11-30 % |
+| P4c | falsified | 2026-12-17 | 0f7a27d | 5 % loss costs 0.4 points (-5.8 to 6.6), 1 % costs -0.8 |
 | T1a | open | | | |
 | T1b | open | | | |
 | T1c | open | | | |
