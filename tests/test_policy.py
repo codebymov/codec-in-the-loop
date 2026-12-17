@@ -128,3 +128,20 @@ def test_policy_analysis_verdicts(tmp_path):
     assert set(analysis.policy_analysis(partial, cfg)["verdicts"]) == {"P1c"}
     fig = figures.policy_success(_rows(flat), tmp_path / "fig.png", "title")
     assert fig.stat().st_size > 10_000
+
+
+def test_resize_condition_and_resample():
+    from cil.policy.codec_env import Condition
+    from cil.policy.stream import resample
+
+    cfg = config.load(REPO_ROOT / "configs/experiments/p3_policy_libero_96.yaml")
+    conds = policy.conditions(cfg)
+    keys = [policy.condition_key(c) for c in conds]
+    assert keys[:3] == ["none", "none_r96", "chroma_yuv420p_r96"]
+    assert keys[-1] == "hevc_qp46_yuv420p_pad160_r96" and len(keys) == 9
+    for cond in conds:
+        assert Condition(**cond).key == policy.condition_key(cond)
+    flat = np.full((360, 360, 3), 77, np.uint8)
+    small = resample(flat, 96)
+    assert small.shape == (96, 96, 3) and (small == 77).all()
+    assert (resample(small, 360) == 77).all()

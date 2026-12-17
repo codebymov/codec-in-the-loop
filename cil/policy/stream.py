@@ -80,6 +80,16 @@ class Embed:
         return ((blocks.sum(axis=(-4, -2)) + k * k // 2) // (k * k)).astype(np.uint8)
 
 
+def resample(rgb: np.ndarray, size: int) -> np.ndarray:
+    """Square [S, S, 3] uint8 -> [size, size, 3]: box filter down, bilinear up (PIL)."""
+    from PIL import Image
+
+    if rgb.shape[0] == size:
+        return rgb
+    method = Image.Resampling.BOX if size < rgb.shape[0] else Image.Resampling.BILINEAR
+    return np.asarray(Image.fromarray(rgb).resize((size, size), method))
+
+
 def chroma_roundtrip(rgb: np.ndarray, chroma: str) -> np.ndarray:
     """RGB -> planar YUV -> RGB without a codec: the colour-conversion control."""
     return colour.planes_to_rgb(*colour.rgb_to_planes(rgb, chroma), chroma)

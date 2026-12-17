@@ -233,6 +233,45 @@ succeeded with HEVC at QP 28, at about 40 dB (agent view) and 36 to 37 dB
   5 points.
 - **Falsified if:** its drop is 10 points or more.
 
+## P3: LIBERO with a 96 px camera: is it frame size? (registered 2026-12-17)
+
+Registered before the full run of `configs/experiments/p3_policy_libero_96.yaml`.
+P1 and P2 differ in frame size, policy and task at once. P3 keeps P2's policy,
+suite, seeds and harness, and changes only the frame size the codec sees: both
+cameras are box-filtered from 360 to 96 px, go through the condition at 96 px
+(padded to 160 for NVENC, as in P1), and are scaled back to 360 px (bilinear)
+for the policy. HEVC 4:2:0 only, at the six QPs of P1 and P2. The reference for
+P3a to P3c is the 96 px condition without a codec (`none_r96`), so the drop is
+what the codec adds on top of the smaller camera. The 360 px untouched condition
+is repeated alongside, without a prediction. Conventions as in P1.
+
+Known at registration, from a pilot of 8 episodes per task (80 per condition,
+`cache/tiny/results/p3_policy_libero_96.csv`): `none_r96` 68 of 80 (85.0 %,
+27.4 dB against the 360 px source); HEVC QP 34 at 96 px 53 of 80 (66.2 %).
+These pilot episodes are not part of the results.
+
+### P3a: at PushT's frame size the codec does harm SmolVLA
+
+- **Prediction:** the drop against `none_r96` is at least 10 points at QP 34
+  and at least 20 points at QP 46.
+- **Falsified if:** the drop at QP 46 is below 5 points.
+- **Why it matters:** if the harm returns at 96 px, frame size, not the policy,
+  is the main reason LIBERO was robust in P2.
+
+### P3b: the mildest QPs stay harmless at 96 px
+
+- **Prediction:** at QP 16 and QP 22 the drop against `none_r96` is below
+  5 points.
+- **Falsified if:** it is 10 points or more at either.
+
+### P3c: chroma subsampling alone stays harmless at 96 px
+
+- **Prediction:** the 4:2:0 round trip at 96 px has a drop below 5 points
+  against `none_r96`.
+- **Falsified if:** its drop is 10 points or more.
+- **Why it matters:** PushT lost 7.2 points to 4:2:0 at 96 px; if SmolVLA does
+  not, the chroma effect belongs to the policy, not to the frame size.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -258,4 +297,7 @@ the code the result was measured with.
 | P2a | supported | 2026-12-16 | eee874d | pooled drops -1.1, -0.8, 0.5 points at QP steps 0-2 |
 | P2b | falsified | 2026-12-16 | eee874d | drops -1.0 (H.264), -2.0 (HEVC), -0.2 (AV1) at step 5, all below 5; success 85-87 % at 28-30 dB |
 | P2c | supported | 2026-12-16 | eee874d | drop -0.4 points (-4.8 to 4.0) |
+| P3a | open | | | |
+| P3b | open | | | |
+| P3c | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

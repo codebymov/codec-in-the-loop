@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from cil.codec.spec import EncodeSpec
-from cil.policy.stream import Embed, FrameStream, chroma_roundtrip
+from cil.policy.stream import Embed, FrameStream, chroma_roundtrip, resample
 
 KINDS = ("none", "chroma", "codec")
 
@@ -39,6 +39,9 @@ class Condition:
     decoder: str = "nvdec"
     fps: float = 10.0
     keyframe_interval: int = 100000  # longer than any episode: one keyframe per episode
+    # Frames are box-filtered to ``resize`` px, go through the condition at that size,
+    # and are scaled back (bilinear) to the size the policy expects: a smaller camera.
+    resize: int | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -48,12 +51,13 @@ class Condition:
 
     @property
     def key(self) -> str:
+        size = f"_r{self.resize}" if self.resize else ""
         if self.kind == "none":
-            return "none"
+            return f"none{size}"
         if self.kind == "chroma":
-            return f"chroma_{self.chroma}"
+            return f"chroma_{self.chroma}{size}"
         embed = "" if self.embed == "none" else f"_{self.embed}{self.embed_value}"
-        return f"{self.codec}_qp{self.qp}_{self.chroma}{embed}"
+        return f"{self.codec}_qp{self.qp}_{self.chroma}{embed}{size}"
 
     def spec(self, coded: int) -> EncodeSpec:
         return EncodeSpec(
@@ -206,7 +210,7 @@ class CodecVectorEnv:
                 raise ValueError(f"camera {camera!r}: only square frames are implemented")
             source = batch.shape[1]
             mode = cond.embed if cond.kind == "codec" else "none"
-            embed = Embed.make(mode, source, cond.embed_value)
+            embed = Embed.make(mode, cond.resize or source, cond.embed_value)
             self._embed[camera] = embed
             for i in range(self.num_envs):
                 stats = EpisodeStats(
@@ -235,13 +239,15 @@ class CodecVectorEnv:
             for i in np.flatnonzero(active):
                 stats = self._stats[camera, i]
                 source = batch[i]
+                frame = resample(source, cond.resize) if cond.resize else source
                 if cond.kind == "codec":
                     stream = self._streams[camera, i]
-                    delivered[i] = embed.inverse(stream.push(embed.forward(source)))
+                    frame = embed.inverse(stream.push(embed.forward(frame)))
                     stats.bytes = stream.n_bytes
                     stats.encode_s, stats.decode_s = stream.encode_s, stream.decode_s
                 elif cond.kind == "chroma":
-                    delivered[i] = chroma_roundtrip(source, cond.chroma)
+                    frame = chroma_roundtrip(frame, cond.chroma)
+                delivered[i] = resample(frame, source.shape[0]) if cond.resize else frame
                 stats.frames += 1
                 diff = source.astype(np.int32) - delivered[i]
                 stats.squared_error += float((diff * diff).sum())

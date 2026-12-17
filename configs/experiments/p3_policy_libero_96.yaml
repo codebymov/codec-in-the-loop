@@ -1,0 +1,56 @@
+# P3: LIBERO with a 96 px camera. Separates frame size from policy and task
+# (HYPOTHESES.md, P3). Same policy, suite, seeds and harness as P2; every frame
+# of both cameras is box-filtered from 360 to 96 px, goes through the condition
+# at 96 px (padded to 160 for NVENC, as in P1), and is scaled back to 360 px
+# (bilinear) for the policy. The codec therefore sees PushT's frame size.
+id: p3_policy_libero_96
+runner: policy
+hypotheses: [P3a, P3b, P3c]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  env: {MUJOCO_GL: egl}
+  lerobot_args:
+    - --policy.path=lerobot/smolvla_libero
+    - --env.type=libero
+    - --env.task=libero_spatial
+    - --policy.device=cuda
+    - '--rename_map={"observation.images.image":"observation.images.camera1","observation.images.image2":"observation.images.camera2"}'
+  seed: 1000
+  episodes: 50
+  batch_size: 4
+  source_px: 360
+  fps: 20
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  chroma: yuv420p
+  keyframes: episode_start
+  resize: 96                   # every condition below except the first
+  embed: {mode: pad, value: 160}
+  decoder: nvdec
+
+controls:
+  - {kind: none, resize: null}            # repeat of P2's reference at 360 px
+  - none                                  # 96 px, no codec: the reference for P3a and P3b
+  - {kind: chroma, chroma: yuv420p}       # 96 px, 4:2:0 round trip
+
+grid:
+  codec: [hevc]                # codecs lie on one curve against PSNR in P1 and P2
+  qp_step: [0, 1, 2, 3, 4, 5]
+  qp:
+    hevc: [16, 22, 28, 34, 40, 46]
+# 3 controls + 6 = 9 conditions of 500 episodes
+
+measure:
+  metrics: [success_rate, bpp_source, psnr_rgb]
+  # bpp_source counts bits over the 360 px frame; per 96 px pixel multiply by (360/96)^2.
+
+output:
+  runs: cache/p3/
+  csv: results/p3_policy_libero_96.csv
+  episodes_csv: results/p3_policy_libero_96_episodes.csv
+  manifest: results/p3_policy_libero_96.manifest.json

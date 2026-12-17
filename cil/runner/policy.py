@@ -36,6 +36,8 @@ def conditions(cfg: dict) -> list[dict]:
     """The conditions of the config, controls first, as ``Condition`` keyword arguments."""
     codec, workload = cfg["codec"], cfg["workload"]
     shared = {"chroma": codec["chroma"], "fps": float(workload["fps"])}
+    if codec.get("resize"):
+        shared["resize"] = int(codec["resize"])
     out = []
     for control in cfg.get("controls", []):  # a kind, or a mapping that overrides the chroma
         spec = {"kind": control} if isinstance(control, str) else dict(control)
@@ -62,12 +64,13 @@ def conditions(cfg: dict) -> list[dict]:
 
 def condition_key(cond: dict) -> str:
     """Same naming as ``cil.policy.codec_env.Condition.key`` (kept free of that import)."""
+    size = f"_r{cond['resize']}" if cond.get("resize") else ""
     if cond["kind"] == "none":
-        return "none"
+        return f"none{size}"
     if cond["kind"] == "chroma":
-        return f"chroma_{cond['chroma']}"
+        return f"chroma_{cond['chroma']}{size}"
     embed = "" if cond["embed"] == "none" else f"_{cond['embed']}{cond['embed_value']}"
-    return f"{cond['codec']}_qp{cond['qp']}_{cond['chroma']}{embed}"
+    return f"{cond['codec']}_qp{cond['qp']}_{cond['chroma']}{embed}{size}"
 
 
 def _python(cfg: dict) -> Path:
@@ -235,6 +238,7 @@ def run(ctx: common.RunContext) -> int:
             "condition": key,
             **{k: cond.get(k, "") for k in ("kind", "codec", "qp", "chroma", "embed")},
             "embed_value": cond.get("embed_value") or "",
+            "resize": cond.get("resize") or "",
             "batch_size": cfg["workload"]["batch_size"],
         }
         try:
