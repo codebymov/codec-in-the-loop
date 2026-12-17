@@ -12,11 +12,13 @@ frames that robot learning runs on? This benchmark measures it in three settings
 - **Data loading.** Decoding straight to GPU tensors, and random access during
   training. Experiments E0 and R2.
 
-Every prediction was registered in `HYPOTHESES.md` before the run that tests
-it, with a threshold at which it counts as falsified. Some were falsified, and
-they are reported as such.
+Predictions are registered in `HYPOTHESES.md` with a threshold at which each
+counts as falsified. Most were registered before any data; the two sets
+written after earlier results were seen (the constant-QP grid and X3) are
+marked as such. Several predictions were falsified, and are reported that
+way.
 
-Status: v0.1, all planned runs complete (2026-12-17). The runs used one
+Status: v0.1, all v0.1 runs complete (2026-12-17). The runs used one
 machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 23,000 policy
 episodes and about 89,000 coded clip measurements.
 
@@ -99,8 +101,7 @@ What carries over between the three:
   PushT, outlines and small entities in Kinetix).
 - **An open-loop measurement understates closed-loop harm.** At comparable
   QPs, Kinetix position and velocity errors mostly stay below twice their
-  lossless floor, but the PushT
-  policy loses most of its success. A small per-frame error that feeds back
+  lossless floor, but the PushT policy loses most of its success. A small per-frame error that feeds back
   through the policy builds up over an episode of 300 steps.
 - **A large pretrained policy tolerates much more.** SmolVLA is built on a
   pretrained vision-language model and sees two views. It ignores damage the
@@ -111,8 +112,8 @@ What carries over between the three:
 ## Lessons from running it
 
 - **A VBR rate grid does not spread on synthetic content.** At preset P4,
-  NVENC stayed below about 0.03 bpp at 1024 px for every target up to 0.40. The grid was
-  re-registered as constant QP, and labelled as not blind.
+  NVENC stayed below about 0.03 bpp at 1024 px for every target up to 0.40.
+  The grid was re-registered as constant QP, and labelled as not blind.
 - **NVENC and NVDEC limits found on this GPU:**
   - Encoding needs at least 160 px (H.264) or 144 px (HEVC, AV1), so PushT's
     96 px frames are padded.
@@ -149,7 +150,7 @@ not run.
 - `docs/RESULTS.md`: detailed results, one section per experiment.
 - `docs/PLAN.md`: plan, related work and open items.
 - `configs/`: experiment and codec configurations (the specification).
-- `cil/`: the Python package (`sim`, `codec`, `metrics`, `report`).
+- `cil/`: the Python package (`sim`, `codec`, `metrics`, `policy`, `runner`, `report`).
 - `native/`: C++ colour-conversion kernel with a Python binding.
 - `results/`: CSVs and run manifests. Every number comes from a real run.
 - `cache/`: videos, bitstreams and tools. Not committed.
