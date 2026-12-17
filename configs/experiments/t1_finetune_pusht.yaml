@@ -1,0 +1,49 @@
+# T1: does fine-tuning on coded frames make the PushT policy robust to the codec?
+# (HYPOTHESES.md, T1). Training half: build the two datasets and fine-tune the
+# public checkpoint on each, identically apart from the images.
+#   cache/envs/lerobot/bin/python -m cil.policy.finetune build configs/experiments/t1_finetune_pusht.yaml
+#   cache/envs/lerobot/bin/python -m cil.policy.finetune train configs/experiments/t1_finetune_pusht.yaml clean
+#   cache/envs/lerobot/bin/python -m cil.policy.finetune train configs/experiments/t1_finetune_pusht.yaml coded
+# The evaluation half is t1_eval_clean.yaml and t1_eval_coded.yaml (cil run).
+id: t1_finetune_pusht
+hypotheses: [T1a, T1b, T1c, T1d]
+
+workload:
+  hf_home: cache/hf
+  fps: 10
+
+dataset:
+  repo_id: lerobot/pusht_image   # 206 demonstrations, 25,650 frames, 96 px, PNG in parquet
+  image_key: observation.image
+  level_seed: 0                  # which episode gets which level
+
+codec:                           # as P1: HEVC 4:2:0, constant QP, one keyframe per episode
+  preset: p4
+  tune: hq
+  chroma: yuv420p
+  embed: {mode: pad, value: 160}
+  decoder: nvdec
+
+arms:
+  clean:                         # control: the effect of fine-tuning itself
+    levels: [none]
+  coded:                         # one level per episode, 41 or 42 episodes each
+    levels:
+      - none
+      - {kind: chroma, chroma: yuv420p}
+      - {codec: hevc, qp: 22}
+      - {codec: hevc, qp: 34}
+      - {codec: hevc, qp: 46}
+    # QP 28 and 40 are left out on purpose: the evaluation tests them as unseen QPs.
+
+train:
+  from: lerobot/diffusion_pusht  # the policy of P1 to P4
+  steps: 20000
+  batch_size: 64
+  seed: 1000
+  log_freq: 500
+  num_workers: 4
+
+output:
+  datasets: cache/t1/datasets/
+  checkpoints: cache/t1/train/

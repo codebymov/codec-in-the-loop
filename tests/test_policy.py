@@ -190,3 +190,33 @@ def test_transport_condition_keys():
     assert lossy.key == "hevc_qp22_yuv420p_pad160_g10_loss0.05"
     with pytest.raises(ValueError):
         Condition(**common, qp=22, rate_control="cbr", kbps=6.5)
+
+
+def test_finetune_levels_are_stratified_and_fixed():
+    from cil.policy.finetune import assign_levels
+
+    level = assign_levels(206, 5, seed=0)
+    counts = np.bincount(level, minlength=5)
+    assert counts.min() == 41 and counts.max() == 42
+    assert level == assign_levels(206, 5, seed=0)
+    assert level != assign_levels(206, 5, seed=1)
+
+
+def test_finetune_conditions_and_uncoded_levels():
+    from cil.policy.finetune import code_episode, conditions
+
+    cfg = config.load(REPO_ROOT / "configs/experiments/t1_finetune_pusht.yaml")
+    conds = conditions(cfg, cfg["arms"]["coded"]["levels"])
+    assert [c.key for c in conds] == [
+        "none",
+        "chroma_yuv420p",
+        "hevc_qp22_yuv420p_pad160",
+        "hevc_qp34_yuv420p_pad160",
+        "hevc_qp46_yuv420p_pad160",
+    ]
+    rng = np.random.default_rng(0)
+    frames = rng.integers(0, 256, (3, 96, 96, 3), dtype=np.uint8)
+    same, n = code_episode(frames, conds[0])
+    assert n == 0 and np.array_equal(same, frames)
+    sub, n = code_episode(frames, conds[1])
+    assert n == 0 and np.array_equal(sub[1], chroma_roundtrip(frames[1], "yuv420p"))

@@ -305,6 +305,52 @@ unless stated. The policy runs 8 actions per inference on its last
   loss; dropping 1 % costs less than 5 points.
 - **Falsified if:** 5 % loss costs less than 3 points.
 
+## T1: fine-tuning the PushT policy on coded frames (registered 2026-12-17)
+
+Registered before any training or evaluation of T1; only a 2-step CPU smoke
+test of the training command and a build of the dataset without the encoder
+were run. Configs: `configs/experiments/t1_finetune_pusht.yaml` (datasets and
+training) and `t1_eval_clean.yaml` / `t1_eval_coded.yaml` (evaluation).
+
+Is the PushT policy's sensitivity to the codec (P1) fixed by a setting or by
+data? Two fine-tunes of `lerobot/diffusion_pusht` on `lerobot/pusht_image`
+(206 demonstrations), identical apart from the images: **clean** (frames as
+recorded; the control for the effect of fine-tuning itself) and **coded**
+(each demonstration passed through one of five levels as a stream, 41 or 42
+each: untouched, 4:2:0 round trip, HEVC 4:2:0 at QP 22, 34 and 46, coded
+exactly as the evaluation harness codes a camera). LeRobot's stock training
+recipe (Adam, lr 1e-4, 500 warm-up steps, cosine decay), batch 64, 20,000
+steps, seed 1000, the same for both. If training takes more than 1.5 h per
+arm, the step count is reduced for both arms before any evaluation, and the
+change is recorded here. Each policy is evaluated as in P1 (500 episodes,
+seeds 1000 to 1499): untouched, 4:2:0 round trip, and HEVC 4:2:0 at QP 28,
+34 and 40. QP 34 is in the coded training data; QP 28 and 40 are not. A drop
+is against the same policy's untouched run.
+
+### T1a: training on coded frames removes most of the harm
+
+- **Prediction:** averaged over QP 28, 34 and 40, the coded policy's drop is
+  at least 10 points smaller than the clean policy's.
+- **Falsified if:** it is less than 3 points smaller.
+
+### T1b: it carries over to QPs not seen in training
+
+- **Prediction:** at QP 28 and at QP 40 separately, the coded policy's drop is
+  at least 5 points smaller than the clean policy's.
+- **Falsified if:** it is not smaller at either.
+
+### T1c: the chroma loss goes away
+
+- **Prediction:** the coded policy's drop from the 4:2:0 round trip alone is
+  below 3 points.
+- **Falsified if:** it is 7 points or more.
+
+### T1d: robustness costs nothing on clean frames
+
+- **Prediction:** the coded policy's untouched success is no more than
+  5 points below the clean policy's.
+- **Falsified if:** it is 10 points or more below.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -336,4 +382,8 @@ the code the result was measured with.
 | P4a | open | | | |
 | P4b | open | | | |
 | P4c | open | | | |
+| T1a | open | | | |
+| T1b | open | | | |
+| T1c | open | | | |
+| T1d | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

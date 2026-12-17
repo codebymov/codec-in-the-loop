@@ -1,0 +1,47 @@
+# T1, evaluation of the policy fine-tuned on the coded dataset (t1_finetune_pusht.yaml).
+# Same harness, seeds and settings as P1; QP 34 was in the coded training data,
+# QP 28 and 40 were not.
+id: t1_eval_coded
+runner: policy
+hypotheses: [T1a, T1b, T1c, T1d]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  lerobot_args:
+    - --policy.path=cache/t1/train/coded/checkpoints/last/pretrained_model
+    - --env.type=pusht
+    - --policy.device=cuda
+  seed: 1000
+  episodes: 500
+  batch_size: 8
+  source_px: 96
+  fps: 10
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  chroma: yuv420p
+  keyframes: episode_start
+  embed: {mode: pad, value: 160}
+  decoder: nvdec
+
+controls:
+  - none
+  - chroma
+
+conditions:
+  - {codec: hevc, qp: 28}
+  - {codec: hevc, qp: 34}
+  - {codec: hevc, qp: 40}
+# 2 controls + 3 = 5 conditions of 500 episodes
+
+measure:
+  metrics: [success_rate, bpp_source, psnr_rgb]
+
+output:
+  runs: cache/t1/eval_coded/
+  csv: results/t1_eval_coded.csv
+  episodes_csv: results/t1_eval_coded_episodes.csv
+  manifest: results/t1_eval_coded.manifest.json
