@@ -220,3 +220,42 @@ def test_finetune_conditions_and_uncoded_levels():
     assert n == 0 and np.array_equal(same, frames)
     sub, n = code_episode(frames, conds[1])
     assert n == 0 and np.array_equal(sub[1], chroma_roundtrip(frames[1], "yuv420p"))
+
+
+def _t1_rows(success: dict[str, int]) -> list[dict]:
+    rows = []
+    for key, s in success.items():
+        kind = "none" if key == "none" else "chroma" if key == "chroma" else "codec"
+        qp = key[2:] if kind == "codec" else ""
+        rows.append(
+            {
+                "condition": key,
+                "kind": kind,
+                "qp": qp,
+                "successes": str(s),
+                "episodes": "500",
+                "status": "ok",
+                "bpp_source": "0.05",
+            }
+        )
+    return rows
+
+
+def test_t1_analysis_gains_and_verdicts():
+    from cil.report.analysis import t1_analysis, t1_markdown
+
+    clean = _t1_rows({"none": 300, "chroma": 260, "qp28": 220, "qp34": 140, "qp40": 70})
+    coded = _t1_rows({"none": 295, "chroma": 290, "qp28": 280, "qp34": 260, "qp40": 200})
+    r = t1_analysis(clean, coded)
+    assert r["gain"]["qp28"]["points"] == pytest.approx(100 * (80 - 15) / 500)
+    assert r["gain"]["mean_qp"]["lo"] < r["gain"]["mean_qp"]["points"] < r["gain"]["mean_qp"]["hi"]
+    assert r["verdicts"] == {
+        "T1a": "supported",
+        "T1b": "supported",
+        "T1c": "supported",
+        "T1d": "supported",
+    }
+    assert "| T1a |" in t1_markdown(r)
+    same = t1_analysis(clean, clean)
+    assert same["verdicts"]["T1a"] == "falsified" and same["verdicts"]["T1b"] == "falsified"
+    assert same["verdicts"]["T1c"] == "falsified"  # 8 points from 4:2:0, as the clean policy

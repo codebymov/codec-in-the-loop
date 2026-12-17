@@ -174,6 +174,37 @@ def _report_overview(base) -> int:
     return 0
 
 
+def _report_t1(base) -> int:
+    """T1: tables and verdicts of the two fine-tuned policies, and their figure."""
+    from cil.report import analysis, figures
+    from cil.runner import common
+
+    paths = {arm: base / "results" / f"t1_eval_{arm}.csv" for arm in ("clean", "coded")}
+    for path in paths.values():
+        if not path.exists():
+            raise SystemExit(f"{path} not found")
+    rows = {arm: common.read_csv(path) for arm, path in paths.items()}
+    result = analysis.t1_analysis(rows["clean"], rows["coded"])
+    out = base / "results" / "t1_analysis.json"
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    print(analysis.t1_markdown(result))
+    p1 = base / "results" / "p1_policy_pusht.csv"
+    series = [
+        {
+            "label": "public checkpoint (P1)",
+            "colour": "#c2c2c2",
+            "rows": common.read_csv(p1) if p1.exists() else [],
+        },
+        {"label": "fine-tuned on clean frames", "colour": "#257de0", "rows": rows["clean"]},
+        {"label": "fine-tuned on coded frames", "colour": "#f47230", "rows": rows["coded"]},
+    ]
+    fig = figures.t1_success(
+        series, base / "results" / "fig_t1_finetune.png", "PushT, 500 episodes per bar"
+    )
+    print(f"wrote {out}\nwrote {fig}")
+    return 0
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -201,6 +232,8 @@ def _cmd_report(args: argparse.Namespace) -> int:
         return 0
     if args.experiment == "overview":
         return _report_overview(base)
+    if args.experiment == "t1":
+        return _report_t1(base)
     if args.experiment in POLICY_CONFIGS:
         cfg = config.load(REPO_ROOT / "configs/experiments" / POLICY_CONFIGS[args.experiment])
         csv_path = base / cfg["output"]["csv"]
@@ -333,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--grid", default="grid_v01", help="E1 grid the results belong to")
     p_rep.add_argument(
         "--experiment",
-        choices=["e1e2", "r2", "p1", "p2", "overview"],
+        choices=["e1e2", "r2", "p1", "p2", "overview", "t1"],
         default="e1e2",
         help="which results to report",
     )

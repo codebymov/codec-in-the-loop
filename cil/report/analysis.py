@@ -457,3 +457,135 @@ def policy_analysis(rows: list[dict], cfg: dict) -> dict:
         "verdicts": verdicts,
         "conditions_missing": sorted(r["condition"] for r in rows if r.get("status") != "ok"),
     }
+
+
+T1_CODED_QPS = (28, 34, 40)  # QP 34 was in the coded training data; 28 and 40 were not
+
+
+def _arm(rows: list[dict]) -> dict:
+    """Untouched reference and drops of one fine-tuned policy (T1)."""
+    ok = [r for r in rows if r.get("status") == "ok"]
+    none = next(r for r in ok if r["kind"] == "none")
+    ref = {"successes": int(none["successes"]), "episodes": int(none["episodes"])}
+    out = {"none": {**ref, "success_rate": ref["successes"] / ref["episodes"]}}
+    for r in ok:
+        if r["kind"] == "chroma":
+            out["chroma"] = _drop(ref, int(r["successes"]), int(r["episodes"]))
+        elif r["kind"] == "codec":
+            d = _drop(ref, int(r["successes"]), int(r["episodes"]))
+            out[f"qp{int(r['qp'])}"] = {**d, "bpp_source": num(r["bpp_source"])}
+    return out
+
+
+def _rate_var(successes: int, n: int) -> float:
+    p = successes / n
+    return p * (1 - p) / n
+
+
+def t1_analysis(clean_rows: list[dict], coded_rows: list[dict]) -> dict:
+    """T1: the two fine-tuned policies, their drops, the differences and T1a to T1d.
+
+    A drop is against the same policy's untouched run. ``gain`` is the clean
+    policy's drop minus the coded policy's (positive: the coded policy loses
+    less); policies are independent samples. The mean over QP 28, 34 and 40
+    accounts for the reference each policy's three drops share.
+    """
+    arms = {"clean": _arm(clean_rows), "coded": _arm(coded_rows)}
+
+    def interval(value: float, var: float) -> dict:
+        se = 100 * math.sqrt(var)
+        return {"points": value, "lo": value - 1.96 * se, "hi": value + 1.96 * se}
+
+    def drop_var(arm: dict, key: str) -> float:
+        a, d = arm["none"], arm[key]
+        return _rate_var(a["successes"], a["episodes"]) + _rate_var(d["successes"], d["episodes"])
+
+    gain = {}
+    for key in [f"qp{q}" for q in T1_CODED_QPS] + ["chroma"]:
+        value = arms["clean"][key]["drop_points"] - arms["coded"][key]["drop_points"]
+        gain[key] = interval(value, drop_var(arms["clean"], key) + drop_var(arms["coded"], key))
+
+    def mean_drop(arm: dict) -> tuple[float, float]:
+        keys = [f"qp{q}" for q in T1_CODED_QPS]
+        value = float(np.mean([arm[k]["drop_points"] for k in keys]))
+        var = (
+            _rate_var(arm["none"]["successes"], arm["none"]["episodes"])
+            + sum(_rate_var(arm[k]["successes"], arm[k]["episodes"]) for k in keys) / len(keys) ** 2
+        )
+        return value, var
+
+    (mc, vc), (md, vd) = mean_drop(arms["clean"]), mean_drop(arms["coded"])
+    gain["mean_qp"] = interval(mc - md, vc + vd)
+    clean_none = arms["clean"]["none"]
+    coded_none = arms["coded"]["none"]
+    cost = interval(
+        100 * (clean_none["success_rate"] - coded_none["success_rate"]),
+        _rate_var(clean_none["successes"], clean_none["episodes"])
+        + _rate_var(coded_none["successes"], coded_none["episodes"]),
+    )
+    chroma = arms["coded"]["chroma"]["drop_points"]
+    g = {k: v["points"] for k, v in gain.items()}
+    verdicts = {
+        "T1a": _verdict(g["mean_qp"] >= 10, g["mean_qp"] < 3),
+        "T1b": _verdict(g["qp28"] >= 5 and g["qp40"] >= 5, g["qp28"] <= 0 and g["qp40"] <= 0),
+        "T1c": _verdict(chroma < 3, chroma >= 7),
+        "T1d": _verdict(cost["points"] <= 5, cost["points"] >= 10),
+    }
+    return {
+        "arms": arms,
+        "gain": gain,
+        "mean_drop": {"clean": mc, "coded": md},
+        "clean_cost": cost,
+        "verdicts": verdicts,
+    }
+
+
+def t1_markdown(result: dict) -> str:
+    """The two tables of the T1 section of docs/RESULTS.md."""
+
+    def ci(d: dict, a: str = "drop_points", lo: str = "drop_lo", hi: str = "drop_hi") -> str:
+        return f"{d[a]:.1f} ({d[lo]:.1f} to {d[hi]:.1f})"
+
+    def gi(d: dict) -> str:
+        return f"{d['points']:.1f} ({d['lo']:.1f} to {d['hi']:.1f})"
+
+    arms, gain = result["arms"], result["gain"]
+    names = {
+        "none": "Untouched",
+        "chroma": "4:2:0 round trip",
+        "qp28": "HEVC QP 28 (not in training)",
+        "qp34": "HEVC QP 34 (in training)",
+        "qp40": "HEVC QP 40 (not in training)",
+    }
+    lines = [
+        "| Condition | Clean fine-tune: success, drop | Coded fine-tune: success, drop "
+        "| Coded loses less by, points |",
+        "|---|---|---|---|",
+    ]
+    for key, name in names.items():
+        c, d = arms["clean"][key], arms["coded"][key]
+        if key == "none":
+            cells = [f"{100 * c['success_rate']:.1f} %", f"{100 * d['success_rate']:.1f} %"]
+            lines.append(f"| {name} | {cells[0]} | {cells[1]} | |")
+            continue
+        lines.append(
+            f"| {name} | {100 * c['success_rate']:.1f} %, {ci(c)} "
+            f"| {100 * d['success_rate']:.1f} %, {ci(d)} | {gi(gain[key])} |"
+        )
+    v = result["verdicts"]
+    lines += [
+        "",
+        "| | Prediction | Measured | Status |",
+        "|---|---|---|---|",
+        "| T1a | Mean drop over QP 28, 34, 40 at least 10 points smaller for the coded "
+        "policy (falsified below 3) "
+        f"| {result['mean_drop']['clean']:.1f} against {result['mean_drop']['coded']:.1f}; "
+        f"difference {gi(gain['mean_qp'])} | {v['T1a']} |",
+        "| T1b | At QP 28 and at QP 40, at least 5 points smaller (falsified if smaller at "
+        f"neither) | {gi(gain['qp28'])} and {gi(gain['qp40'])} | {v['T1b']} |",
+        "| T1c | Coded policy's 4:2:0 drop below 3 points (falsified at 7 or more) "
+        f"| {ci(arms['coded']['chroma'])} | {v['T1c']} |",
+        "| T1d | Coded policy's untouched success at most 5 points below the clean policy's "
+        f"(falsified at 10 or more) | {gi(result['clean_cost'])} below | {v['T1d']} |",
+    ]
+    return "\n".join(lines) + "\n"

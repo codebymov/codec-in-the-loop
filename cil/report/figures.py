@@ -501,3 +501,51 @@ def policy_overview(series: list[dict], path: Path, title: str) -> Path:
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path
+
+
+T1_CONDITIONS = [
+    ("none", "untouched"),
+    ("chroma_yuv420p", "4:2:0 only"),
+    ("hevc_qp28_yuv420p_pad160", "HEVC QP 28\n(unseen)"),
+    ("hevc_qp34_yuv420p_pad160", "HEVC QP 34\n(in training)"),
+    ("hevc_qp40_yuv420p_pad160", "HEVC QP 40\n(unseen)"),
+]
+
+
+def t1_success(series: list[dict], path: Path, title: str) -> Path:
+    """Success of each policy at each T1 condition, with 95 % Wilson intervals.
+
+    ``series`` holds dicts with ``label``, ``colour`` and ``rows`` (result rows by
+    condition key); a condition a series lacks is left out.
+    """
+    from cil.runner.policy import wilson
+
+    fig, ax = plt.subplots(figsize=(8.0, 4.0))
+    _style(ax, "", "task success (%)", title)
+    width = 0.8 / len(series)
+    for j, s in enumerate(series):
+        by_key = {r["condition"]: r for r in s["rows"] if r.get("status") == "ok"}
+        xs, ys, lo, hi = [], [], [], []
+        for i, (key, _name) in enumerate(T1_CONDITIONS):
+            r = by_key.get(key)
+            if r is None:
+                continue
+            k, n = int(r["successes"]), int(r["episodes"])
+            low, high = wilson(k, n)
+            y = 100 * k / n
+            xs.append(i + (j - (len(series) - 1) / 2) * width)
+            ys.append(y)
+            lo.append(y - 100 * low)
+            hi.append(100 * high - y)
+        ax.bar(xs, ys, width * 0.9, color=s["colour"], label=s["label"], zorder=2)
+        ax.errorbar(
+            xs, ys, yerr=[lo, hi], fmt="none", ecolor=INK, elinewidth=0.8, capsize=2, zorder=3
+        )
+    ax.set_xticks(range(len(T1_CONDITIONS)), [n for _k, n in T1_CONDITIONS])
+    ax.set_ylim(0, 80)
+    ax.legend(frameon=False, fontsize=8, labelcolor=INK2, loc="upper right")
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
