@@ -420,3 +420,84 @@ def policy_success(rows: list[dict], path: Path, title: str, note: str = "") -> 
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path
+
+
+def policy_overview(series: list[dict], path: Path, title: str) -> Path:
+    """Success relative to each benchmark's untouched run, against rate and against PSNR.
+
+    ``series`` holds dicts with ``label``, ``colour``, ``rows`` (coded conditions of
+    one benchmark and chroma format) and ``reference`` (untouched success rate).
+    Each coded condition is a point; the line joins the means at each QP step.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4), sharey=True)
+    panels = [
+        ("bpp_source", "bits per source pixel", "Success against rate"),
+        ("psnr_rgb", "RGB PSNR of the frames the policy saw (dB)", "Success against PSNR"),
+    ]
+    marker = {codec: m for codec, _n, _c, m, _d in POLICY_CODECS}
+    for ax, (metric, label, heading) in zip(axes, panels, strict=True):
+        _style(
+            ax,
+            label,
+            "success, % of the untouched run" if ax is axes[0] else "",
+            heading,
+        )
+        ax.axhline(100, color=INK2, linewidth=0.9, zorder=1)
+        xs: list[float] = []
+        for s in series:
+            ref = s["reference"]
+            steps: dict = defaultdict(list)
+            for r in s["rows"]:
+                x, y = float(r[metric]), 100 * float(r["success_rate"]) / ref
+                xs.append(x)
+                ax.scatter(
+                    [x],
+                    [y],
+                    color=s["colour"],
+                    marker=marker.get(r["codec"], "o"),
+                    s=22,
+                    edgecolors="white",
+                    linewidths=0.5,
+                    zorder=3,
+                )
+                steps[(r["codec"], int(r["qp"]))].append((x, y))
+            by_step: dict = defaultdict(list)
+            for codec in {c for c, _ in steps}:
+                qps = sorted(q for c, q in steps if c == codec)
+                for i, q in enumerate(qps):
+                    by_step[i] += steps[(codec, q)]
+            line = sorted(
+                (float(np.mean([p[0] for p in v])), float(np.mean([p[1] for p in v])))
+                for v in by_step.values()
+            )
+            ax.plot(*zip(*line, strict=True), color=s["colour"], linewidth=1.4, zorder=2)
+        if metric == "bpp_source" and xs:
+            ax.set_xscale("log")
+            ax.xaxis.set_minor_formatter(NullFormatter())
+            lo, hi = min(xs) / 1.3, max(xs) * 1.3
+            ax.set_xlim(lo, hi)
+            ticks = [t for t in (0.01, 0.02, 0.05, 0.1, 0.2, 0.3) if lo <= t <= hi]
+            ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
+        ax.set_ylim(0, 120)
+    handles = [
+        Line2D([], [], color=s["colour"], linewidth=1.4, label=s["label"]) for s in series
+    ] + [
+        Line2D([], [], color=INK2, marker=m, linestyle="none", markersize=5, label=name)
+        for _c, name, _col, m, _d in POLICY_CODECS
+    ]
+    fig.legend(
+        handles=handles,
+        title=title,
+        title_fontsize=8,
+        loc="upper right",
+        bbox_to_anchor=(0.995, 1.0),
+        ncols=len(handles),
+        frameon=False,
+        fontsize=8,
+        labelcolor=INK2,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path

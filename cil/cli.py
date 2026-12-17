@@ -108,6 +108,53 @@ def _cmd_run(args: argparse.Namespace) -> int:
     raise SystemExit(f"no runner for experiment {cfg['id']!r}")
 
 
+def _report_overview(base) -> int:
+    """Headline figure: PushT (4:2:0 and 4:4:4) and LIBERO on shared axes."""
+    from cil.report import figures
+    from cil.runner import common
+
+    def rows(name: str) -> list[dict]:
+        path = base / "results" / f"{name}.csv"
+        if not path.exists():
+            raise SystemExit(f"{path} not found")
+        return [r for r in common.read_csv(path) if r.get("status") == "ok"]
+
+    p1, p2, x3 = rows("p1_policy_pusht"), rows("p2_policy_libero"), rows("x3_policy_pusht_chroma")
+    # PushT has two untouched runs (P1 and X3) with the same seeds; both series use their pool.
+    pusht_none = [r for r in p1 + x3 if r["kind"] == "none"]
+    pusht_ref = sum(int(r["successes"]) for r in pusht_none) / sum(
+        int(r["episodes"]) for r in pusht_none
+    )
+    libero_ref = next(float(r["success_rate"]) for r in p2 if r["kind"] == "none")
+    series = [
+        {
+            "label": "LIBERO, SmolVLA, 360 px, 4:2:0",
+            "colour": figures.POLICY_CODECS[0][2],
+            "rows": [r for r in p2 if r["kind"] == "codec"],
+            "reference": libero_ref,
+        },
+        {
+            "label": "PushT, diffusion, 96 px, 4:2:0",
+            "colour": figures.POLICY_CODECS[1][2],
+            "rows": [r for r in p1 if r["kind"] == "codec"],
+            "reference": pusht_ref,
+        },
+        {
+            "label": "PushT, HEVC 4:4:4 (X3)",
+            "colour": figures.POLICY_CODECS[2][2],
+            "rows": [r for r in x3 if r["kind"] == "codec"],
+            "reference": pusht_ref,
+        },
+    ]
+    fig = figures.policy_overview(
+        series,
+        base / "results" / "fig_overview_policies.png",
+        "500 episodes per point; line: mean over codecs at each QP step",
+    )
+    print(f"wrote {fig}")
+    return 0
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -133,6 +180,8 @@ def _cmd_report(args: argparse.Namespace) -> int:
         )
         print(f"wrote {fig}")
         return 0
+    if args.experiment == "overview":
+        return _report_overview(base)
     if args.experiment in POLICY_CONFIGS:
         cfg = config.load(REPO_ROOT / "configs/experiments" / POLICY_CONFIGS[args.experiment])
         csv_path = base / cfg["output"]["csv"]
@@ -265,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--grid", default="grid_v01", help="E1 grid the results belong to")
     p_rep.add_argument(
         "--experiment",
-        choices=["e1e2", "r2", "p1", "p2"],
+        choices=["e1e2", "r2", "p1", "p2", "overview"],
         default="e1e2",
         help="which results to report",
     )

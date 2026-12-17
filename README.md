@@ -1,11 +1,146 @@
 # codec-in-the-loop
 
-A benchmark that measures what hardware video coding (NVENC/NVDEC: H.264, HEVC,
-AV1) does to physics content. Frames and exact ground truth (positions,
-velocities, contacts, object roles) come from the public
-[Kinetix](https://github.com/FLAIROx/Kinetix) 2D physics simulator.
+What does hardware video coding (NVENC and NVDEC: H.264, HEVC, AV1) do to the
+frames that robot learning runs on? This benchmark measures it in three settings:
 
-Status: v0.1 in progress. No results are published yet.
+- **Physics.** Clips from the [Kinetix](https://github.com/FLAIROx/Kinetix)
+  2D simulator, with exact ground truth. Experiments E1 and E2.
+- **Closed-loop control.** Two frozen public robot policies,
+  `lerobot/diffusion_pusht` (PushT) and `lerobot/smolvla_libero` (LIBERO).
+  Every camera frame a policy sees is encoded and decoded first. Experiments
+  P1, P2 and X3.
+- **Data loading.** Decoding straight to GPU tensors, and random access during
+  training. Experiments E0 and R2.
+
+Every prediction was registered in `HYPOTHESES.md` before the run that tests
+it, with a threshold at which it counts as falsified. Some were falsified, and
+they are reported as such.
+
+Status: v0.1, all planned runs complete (2026-12-17). The runs used one
+machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 23,000 policy
+episodes and about 89,000 coded clip measurements.
+
+![Policy success against rate and PSNR, PushT and LIBERO](results/fig_overview_policies.png)
+
+*Each point is one codec at one QP, from 500 episodes, as a percentage of the
+same benchmark's success with untouched frames (LIBERO 84.8 %, PushT 57.5 %
+pooled over two runs). The same codecs and the same QPs leave SmolVLA on
+LIBERO untouched, but take the PushT diffusion policy from 100 % to 3 to 8 %.
+With 4:4:4 chroma, PushT keeps its full success at the mildest settings.*
+
+## Findings
+
+1. **Whether compression hurts a policy depends on the policy and the task, not
+   on the frame quality.** At about 28 dB RGB PSNR and 0.01 to 0.03 bits per
+   pixel, SmolVLA on LIBERO still succeeds 85 to 87 % of the time, against
+   84.8 % untouched. At the same QP the PushT policy falls from 58.6 % to 2 to
+   5 %, and at QP 28 it already loses 17 points. Two registered predictions
+   failed on this: P1a (PushT is unharmed at moderate QP) and P2b (the harshest
+   QP breaks LIBERO). [P1](#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht),
+   [P2](#results-p2-the-same-codecs-in-front-of-smolvla-libero)
+2. **At small frames, the first thing lost is colour.** A 4:2:0 round trip with
+   no codec at all costs PushT (96 px) 7.2 points (2.8 to 11.6). HEVC 4:4:4
+   recovers 6 to 9 points at every QP tested, and at QP 16 and 22 it matches
+   the untouched run. Kinetix at 256 px shows the same thing in the physics
+   measurement: under 4:2:0 the error in entity colour classification stays at
+   0.41 % however many bits are spent, against 0.0015 % for 4:4:4. At 360 px
+   (LIBERO) and 1024 px (Kinetix) the chroma format makes no measurable
+   difference.
+3. **Image-quality metrics are weak proxies for what a downstream model needs.**
+   Over about 70,000 coded Kinetix clips, the Spearman correlation of VMAF with
+   the error in recovered position is only -0.10 to -0.17, and that of PSNR is
+   weaker still. At 256 px, 29 to 36 of 60 cells score VMAF 80 or higher while
+   a physics criterion fails. Across policies, the same PSNR means opposite
+   outcomes (finding 1).
+4. **AV1 gives the most for each bit.** On the constant-QP grid it needs 25 to
+   26 % fewer bits than HEVC for the same PSNR-Y (BD-rate). On PushT it keeps
+   the most success per bit.
+5. **Hardware decode pays off at large frames and for data you seek in.** At
+   1024 px, NVDEC decoding straight into a GPU tensor gives 5.0 to 6.6 times
+   the throughput of software decode. When frames are copied back through host
+   memory, the copies take 65 to 93 % of the time. At 256 px with several
+   streams, software decode is faster. For sampling random frames during
+   training, a keyframe every 8 frames gives 12.5 times the throughput of one
+   every 250 frames, for 1.7 times the bits.
+6. **Coding cost in the control loop is small.** Encoding took 0.2 to 0.4 ms
+   and decoding 0.8 to 2.2 ms per frame, against about 150 ms for one PushT
+   step of 8 environments and the policy.
+
+## Recommended settings (this machine and these workloads)
+
+| Situation | Setting | Evidence |
+|---|---|---|
+| Streaming small camera frames (around 100 px) to a policy | HEVC 4:4:4 at QP 22 or below; avoid 4:2:0 | X3 |
+| Streaming 360 px frames to a SmolVLA-like policy | AV1 4:2:0 even at QP 224 (about 0.011 bpp, or about 30 kbit/s per camera at 20 fps), after checking with that policy | P2 |
+| Any new policy | Measure closed-loop success before choosing a QP; do not set it from PSNR or VMAF | P1 against P2; H3 |
+| Training data, random single frames or 16-frame clips | Keyframe every 8 frames; NVDEC from 1024 px up, CPU decode at 256 px | R2 |
+| Training data, read sequentially | Long keyframe interval (250) | R2 |
+| Storage and transmission | AV1 where it can be decoded; no B-frames at constant QP | E1 (H2) |
+
+## Kinetix, PushT and LIBERO compared
+
+| | Kinetix (E1, E2) | PushT (P1, X3) | LIBERO (P2) |
+|---|---|---|---|
+| What is measured | Position, velocity and contact recovered from coded frames by a fixed estimator, against the simulator's ground truth | Closed-loop success of a diffusion policy | Closed-loop success of a vision-language-action policy (SmolVLA) |
+| Frames | 256, 512 and 1024 px at 30 fps, coded as clips after the run | One camera at 96 px, 10 fps, coded live | Two cameras at 360 px, 20 fps, coded live |
+| Does an error feed back? | No | Yes | Yes |
+| At the harshest QP | Errors mostly stay below twice the lossless floor; 3 of 20 configurations at 256 px pass it | Success 58.6 % falls to 2 to 5 % | No change (85 to 87 %) |
+| 4:2:0 alone | Colour-class error stays at 0.41 % at 256 px; nothing at 1024 px | -7.2 points | No change |
+
+What carries over between the three:
+
+- **Frame size is the strongest common factor.** Damage from both quantisation
+  and chroma subsampling shows up at 96 px and 256 px and fades by 360 px and
+  1024 px. One explanation fits all three: at the same QP, a small frame loses
+  a larger share of the pixels that carry the task (the T-block's edge in
+  PushT, outlines and small entities in Kinetix).
+- **An open-loop measurement understates closed-loop harm.** At comparable
+  QPs, Kinetix position and velocity errors mostly stay below twice their
+  lossless floor, but the PushT
+  policy loses most of its success. A small per-frame error that feeds back
+  through the policy builds up over an episode of 300 steps.
+- **A large pretrained policy tolerates much more.** SmolVLA is built on a
+  pretrained vision-language model and sees two views. It ignores damage the
+  96 px PushT policy cannot. This is a hypothesis, not a result: policy, frame
+  size and task all differ between PushT and LIBERO. PushT rendered at 360 px,
+  or LIBERO reduced to 96 px, would separate them.
+
+## Lessons from running it
+
+- **A VBR rate grid does not spread on synthetic content.** At preset P4,
+  NVENC stayed below about 0.03 bpp at 1024 px for every target up to 0.40. The grid was
+  re-registered as constant QP, and labelled as not blind.
+- **NVENC and NVDEC limits found on this GPU:**
+  - Encoding needs at least 160 px (H.264) or 144 px (HEVC, AV1), so PushT's
+    96 px frames are padded.
+  - At most 8 encoder sessions run at once.
+  - There is no AV1 4:4:4 encode.
+  - H.264 4:4:4 does not decode on NVDEC through FFmpeg.
+  - The AV1 hardware decoder fails with "Invalid argument" unless its width,
+    height and pixel format are set before the first packet.
+- **`ffmpeg -c copy` of a raw B-frame stream into MP4 silently breaks seeking.**
+  The hardware loader returned the right frame at only 31 to 37 of 45
+  positions. R2 therefore encodes straight to MP4.
+- **Episodes are not reproducible run to run.** In LeRobot evaluation, two
+  stock runs with the same seeds differed in success for 3 of 8 episodes, so
+  every condition is compared as an independent sample of 500 episodes. The
+  untouched PushT run, repeated, gave 58.6 % and then 56.4 %.
+- **Simulator workers set the batch size.** With 50 parallel PushT
+  environments at about 1 GB each, the run was killed for running out of
+  memory. The sweeps use 4 to 8 environments, which also stays within the
+  limit of 8 encoder sessions.
+
+## Limitations
+
+One GPU model and driver; only simulators; constant QP with no network, rate
+control or packet loss; one run of each condition; one LIBERO suite
+(`libero_spatial`). The PushT baseline (58.6 %) is below its model card's
+65.4 %, and the cause was not found. Every comparison is therefore made against
+the untouched run of the same sweep. The E0 multi-stream design (one CUDA
+context per process), the ARM platforms and the profiler traces are recorded as
+not run.
+
+## Repository layout
 
 - `HYPOTHESES.md`: pre-registered hypotheses and falsification thresholds.
 - `configs/`: experiment and codec configurations (the specification).
@@ -575,8 +710,8 @@ What this shows, for this policy and suite:
   safe is a property of the policy and the task, not of the codec, and has to
   be measured for each.
 - **Consequence for a deployment:** for this policy, AV1 at QP 224 cuts the
-  camera traffic to about 0.011 bpp (about 2.6 kbit per 360 px frame, or about
-  52 kbit/s per camera at 20 fps) at no measured cost in success.
+  camera traffic to about 0.011 bpp (about 1.5 kbit per 360 px frame, or about
+  30 kbit/s per camera at 20 fps) at no measured cost in success.
 - **Coding costs more at 360 px but is still small.** Per frame, encode took
   0.36 to 0.44 ms and decode with conversion to RGB took 2.1 to 2.2 ms. A coded
   condition took 35.6 to 38.7 min, against 35.4 min for the 4:2:0 control and
