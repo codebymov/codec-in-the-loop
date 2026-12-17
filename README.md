@@ -8,7 +8,7 @@ frames that robot learning runs on? This benchmark measures it in three settings
 - **Closed-loop control.** Two frozen public robot policies,
   `lerobot/diffusion_pusht` (PushT) and `lerobot/smolvla_libero` (LIBERO).
   Every camera frame a policy sees is encoded and decoded first. Experiments
-  P1, P2 and X3.
+  P1, P2, P3 and X3 (P4, on transport, is running).
 - **Data loading.** Decoding straight to GPU tensors, and random access during
   training. Experiments E0 and R2.
 
@@ -18,35 +18,44 @@ written after earlier results were seen (the constant-QP grid and X3) are
 marked as such. Several predictions were falsified, and are reported that
 way.
 
-Status: v0.1, all v0.1 runs complete (2026-12-17). The runs used one
-machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 23,000 policy
-episodes and about 89,000 coded clip measurements.
+Status: v0.1 runs complete, plus P3 (2026-12-17); P4 is running. The runs
+used one machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 27,500
+policy episodes and about 89,000 coded clip measurements.
 
 ![Policy success against rate and PSNR, PushT and LIBERO](results/fig_overview_policies.png)
 
 *Each point is one codec at one QP, from 500 episodes, as a percentage of the
-same benchmark's success with untouched frames (LIBERO 84.8 %, PushT 57.5 %
-pooled over two runs). The same codecs and the same QPs leave SmolVLA on
-LIBERO untouched, but take the PushT diffusion policy from 100 % to 3 to 8 %.
-With 4:4:4 chroma, PushT keeps its full success at the mildest settings.*
+same benchmark's success with untouched frames (LIBERO 84.8 %; LIBERO with
+the camera reduced to 96 px 86.6 %; PushT 57.5 % pooled over two runs). Rate
+is per pixel of the source camera (360 px for LIBERO, 96 px for PushT). The
+same codecs and QPs leave SmolVLA on LIBERO untouched at 360 px; with the
+camera reduced to 96 px (P3, HEVC only) the same policy falls to 10 % at
+QP 46, as PushT does. With 4:4:4 chroma, PushT keeps its full success at the
+mildest settings. PSNR is against the frame before any resizing.*
 
 ## Findings
 
 Tables, intervals, setup and known problems for every experiment are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
-1. **Whether compression hurts a policy depends on the policy and the task, not
-   on the frame quality.** At about 28 dB RGB PSNR and 0.01 to 0.03 bits per
-   pixel, SmolVLA on LIBERO still succeeds 85 to 87 % of the time, against
-   84.8 % untouched. At the same QP the PushT policy falls from 58.6 % to 2 to
-   5 %, and at QP 28 it already loses 17 points. Two registered predictions
-   failed on this: P1a (PushT is unharmed at moderate QP) and P2b (the harshest
-   QP breaks LIBERO). [P1](docs/RESULTS.md#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht),
-   [P2](docs/RESULTS.md#results-p2-the-same-codecs-in-front-of-smolvla-libero)
+1. **The size of the frame the codec sees decides whether a QP is safe.** At
+   360 px, SmolVLA on LIBERO is untouched by every codec and QP tested: 85 to
+   87 % success at about 28 dB and 0.01 bits per pixel, against 84.8 %
+   untouched. With the same policy, tasks and seeds but the camera reduced to
+   96 px before coding (P3), HEVC costs 6.4 points at QP 28, 19.0 at QP 34 and
+   78.0 at QP 46, against the 96 px run without a codec (86.6 %). Reducing the
+   camera to 96 px costs nothing by itself. The PushT policy, which sees 96 px
+   frames, falls the same way: from 58.6 % to 2 to 5 % at QP 46. Two registered
+   predictions failed on the way here: P1a (PushT is unharmed at moderate QP)
+   and P2b (the harshest QP breaks LIBERO at 360 px).
+   [P1](docs/RESULTS.md#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht),
+   [P2](docs/RESULTS.md#results-p2-the-same-codecs-in-front-of-smolvla-libero),
+   [P3](docs/RESULTS.md#results-p3-smolvla-on-libero-with-a-96-px-camera)
 2. **At small frames, the first thing lost is colour.** A 4:2:0 round trip with
    no codec at all costs PushT (96 px) 7.2 points (2.8 to 11.6). HEVC 4:4:4
    recovers 6 to 9 points at every QP tested, and at QP 16 and 22 it matches
-   the untouched run. Kinetix at 256 px shows the same thing in the physics
+   the untouched run. This one is specific to the policy: SmolVLA with a 96 px
+   camera loses nothing to 4:2:0 alone (-1.6 points, -5.7 to 2.5). Kinetix at 256 px shows the same thing in the physics
    measurement: under 4:2:0 the error in entity colour classification stays at
    0.41 % however many bits are spent, against 0.0015 % for 4:4:4. At 360 px
    (LIBERO) and 1024 px (Kinetix) the chroma format makes no measurable
@@ -70,6 +79,10 @@ Tables, intervals, setup and known problems for every experiment are in
 6. **Coding cost in the control loop is small.** Encoding took 0.2 to 0.4 ms
    and decoding 0.8 to 2.2 ms per frame, against about 150 ms for one PushT
    step of 8 environments and the policy.
+7. **For a fixed bit budget, keep the pixels and raise the QP.** At about
+   20 kbit/s per camera, LIBERO at 360 px and HEVC QP 46 keeps its full
+   success (86.8 %). Reducing the camera to 96 px and coding it at QP 34 spends
+   about the same (18 kbit/s) and loses 19 points.
 
 ## Recommended settings (this machine and these workloads)
 
@@ -77,6 +90,7 @@ Tables, intervals, setup and known problems for every experiment are in
 |---|---|---|
 | Streaming small camera frames (around 100 px) to a policy | HEVC 4:4:4 at QP 22 or below; avoid 4:2:0 | X3 |
 | Streaming 360 px frames to a SmolVLA-like policy | AV1 4:2:0 even at QP 224 (about 0.011 bpp, or about 30 kbit/s per camera at 20 fps), after checking with that policy | P2 |
+| A camera link with a fixed bit budget | Keep the full frame and raise the QP; do not shrink the frame to save bits | P2 against P3 |
 | Any new policy | Measure closed-loop success before choosing a QP; do not set it from PSNR or VMAF | P1 against P2; H3 |
 | Training data, random single frames or 16-frame clips | Keyframe every 8 frames; NVDEC from 1024 px up, CPU decode at 256 px | R2 |
 | Training data, read sequentially | Long keyframe interval (250) | R2 |
@@ -84,13 +98,13 @@ Tables, intervals, setup and known problems for every experiment are in
 
 ## Kinetix, PushT and LIBERO compared
 
-| | Kinetix (E1, E2) | PushT (P1, X3) | LIBERO (P2) |
-|---|---|---|---|
-| What is measured | Position, velocity and contact recovered from coded frames by a fixed estimator, against the simulator's ground truth | Closed-loop success of a diffusion policy | Closed-loop success of a vision-language-action policy (SmolVLA) |
-| Frames | 256, 512 and 1024 px at 30 fps, coded as clips after the run | One camera at 96 px, 10 fps, coded live | Two cameras at 360 px, 20 fps, coded live |
-| Does an error feed back? | No | Yes | Yes |
-| At the harshest QP | Errors mostly stay below twice the lossless floor; 3 of 20 configurations at 256 px pass it | Success 58.6 % falls to 2 to 5 % | No change (85 to 87 %) |
-| 4:2:0 alone | Colour-class error stays at 0.41 % at 256 px; nothing at 1024 px | -7.2 points | No change |
+| | Kinetix (E1, E2) | PushT (P1, X3) | LIBERO (P2) | LIBERO at 96 px (P3) |
+|---|---|---|---|---|
+| What is measured | Position, velocity and contact recovered from coded frames by a fixed estimator, against the simulator's ground truth | Closed-loop success of a diffusion policy | Closed-loop success of a vision-language-action policy (SmolVLA) | As P2 |
+| Frames | 256, 512 and 1024 px at 30 fps, coded as clips after the run | One camera at 96 px, 10 fps, coded live | Two cameras at 360 px, 20 fps, coded live | P2's cameras reduced to 96 px, coded, scaled back to 360 px |
+| Does an error feed back? | No | Yes | Yes | Yes |
+| At the harshest QP | Errors mostly stay below twice the lossless floor; 3 of 20 configurations at 256 px pass it | Success 58.6 % falls to 2 to 5 % | No change (85 to 87 %) | Success 86.6 % falls to 8.6 % (HEVC) |
+| 4:2:0 alone | Colour-class error stays at 0.41 % at 256 px; nothing at 1024 px | -7.2 points | No change | No change |
 
 What carries over between the three:
 
@@ -103,11 +117,12 @@ What carries over between the three:
   QPs, Kinetix position and velocity errors mostly stay below twice their
   lossless floor, but the PushT policy loses most of its success. A small per-frame error that feeds back
   through the policy builds up over an episode of 300 steps.
-- **A large pretrained policy tolerates much more.** SmolVLA is built on a
-  pretrained vision-language model and sees two views. It ignores damage the
-  96 px PushT policy cannot. This is a hypothesis, not a result: policy, frame
-  size and task all differ between PushT and LIBERO. PushT rendered at 360 px,
-  or LIBERO reduced to 96 px, would separate them.
+- **A large pretrained policy tolerates somewhat more, but not at 96 px.**
+  P3 tested this by reducing LIBERO's cameras to 96 px. SmolVLA then loses
+  success to quantisation much as PushT does, if a little later: 93 % of its
+  reference at QP 28 and 78 % at QP 34, against 73 % and 47 % for
+  PushT with HEVC. Frame size, not the policy, explains most of the difference between
+  P1 and P2. The chroma effect does stay with the PushT policy (finding 2).
 
 ## Lessons from running it
 
@@ -190,11 +205,13 @@ uv venv cache/envs/lerobot --python 3.12
 uv pip install --python cache/envs/lerobot/bin/python -r envs/lerobot/requirements.in
 uv run cil run configs/experiments/p1_policy_pusht.yaml --tiny   # 2 conditions, 8 episodes
 uv run cil run configs/experiments/p2_policy_libero.yaml         # full LIBERO sweep, about 12 h
+uv run cil run configs/experiments/p3_policy_libero_96.yaml      # LIBERO with a 96 px camera, about 5.3 h
+uv run cil run configs/experiments/p4_policy_pusht_transport.yaml # PushT with CBR, delay and loss
 uv run cil report --experiment p2                                # analysis JSON and figure
 uv run cil report --experiment overview                          # front-page figure
 ```
 
-A full sweep takes about 16 h (P1), 12 h (P2) or 4.5 h (X3) on this machine.
+A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3) or 4.5 h (X3) on this machine.
 Every finished condition is kept under `cache/<experiment>/`, so a stopped
 sweep continues where it left off; `--conditions` runs a subset.
 
@@ -218,14 +235,13 @@ with `status = failed` and its error, and is listed in the manifest.
 
 In the order I would do them:
 
-1. **Separate frame size from the policy.** The PushT and LIBERO policies
-   differ in frame size, model and task at once. Rendering PushT at 360 px, or
-   reducing LIBERO to 96 px, would show which of the three makes LIBERO
-   robust. This is the most informative next experiment.
+1. **Separate frame size from the policy.** Done in P3 (LIBERO reduced to
+   96 px): frame size explains most of the difference. Rendering PushT at
+   360 px would test the same thing from the other side.
 2. **Realistic transport.** Constant QP isolates the codec. A deployed robot
-   streams at a target bitrate (VBR or CBR) over a link with latency and loss.
-   The next step is success against bitrate, delay and packet loss, with the
-   end-to-end latency measured.
+   streams at a target bitrate over a link with latency and loss. P4 (running)
+   puts CBR, delay and packet loss in front of the PushT policy. Measuring the
+   end-to-end latency of a real link is still to do.
 3. **Training on coded frames.** Does a policy trained or fine-tuned on 4:2:0
    or coded frames lose its sensitivity? This decides whether the fix is a
    codec setting or a data augmentation.

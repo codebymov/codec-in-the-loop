@@ -408,14 +408,14 @@ def policy_success(rows: list[dict], path: Path, title: str, note: str = "") -> 
         handles=handles,
         title=f"{note}; {title}" if note else title,
         title_fontsize=8,
-        loc="upper right",
-        bbox_to_anchor=(0.995, 1.0),
-        ncols=len(handles),
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+        ncols=min(len(handles), 4),
         frameon=False,
         fontsize=8,
         labelcolor=INK2,
     )
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.tight_layout(rect=(0, 0, 1, 0.86 if len(handles) > 4 else 0.9))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -476,7 +476,7 @@ def policy_overview(series: list[dict], path: Path, title: str) -> Path:
             ax.xaxis.set_minor_formatter(NullFormatter())
             lo, hi = min(xs) / 1.3, max(xs) * 1.3
             ax.set_xlim(lo, hi)
-            ticks = [t for t in (0.01, 0.02, 0.05, 0.1, 0.2, 0.3) if lo <= t <= hi]
+            ticks = [t for t in (0.003, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3) if lo <= t <= hi]
             ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
         ax.set_ylim(0, 120)
     handles = [
@@ -489,14 +489,14 @@ def policy_overview(series: list[dict], path: Path, title: str) -> Path:
         handles=handles,
         title=title,
         title_fontsize=8,
-        loc="upper right",
-        bbox_to_anchor=(0.995, 1.0),
-        ncols=len(handles),
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+        ncols=min(len(handles), 4),
         frameon=False,
         fontsize=8,
         labelcolor=INK2,
     )
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.tight_layout(rect=(0, 0, 1, 0.86 if len(handles) > 4 else 0.9))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)

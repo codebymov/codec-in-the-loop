@@ -120,6 +120,11 @@ def _report_overview(base) -> int:
         return [r for r in common.read_csv(path) if r.get("status") == "ok"]
 
     p1, p2, x3 = rows("p1_policy_pusht"), rows("p2_policy_libero"), rows("x3_policy_pusht_chroma")
+    p3 = (
+        rows("p3_policy_libero_96")
+        if (base / "results" / "p3_policy_libero_96.csv").exists()
+        else []
+    )
     # PushT has two untouched runs (P1 and X3) with the same seeds; both series use their pool.
     pusht_none = [r for r in p1 + x3 if r["kind"] == "none"]
     pusht_ref = sum(int(r["successes"]) for r in pusht_none) / sum(
@@ -146,6 +151,20 @@ def _report_overview(base) -> int:
             "reference": pusht_ref,
         },
     ]
+    if p3:
+        # Rate per pixel of the 360 px camera, as for P2.
+        # Reference: the 96 px run without a codec.
+        series.insert(
+            1,
+            {
+                "label": "LIBERO, SmolVLA, camera at 96 px (P3)",
+                "colour": "#7b4fb0",
+                "rows": [r for r in p3 if r["kind"] == "codec"],
+                "reference": next(
+                    float(r["success_rate"]) for r in p3 if r["kind"] == "none" and r.get("resize")
+                ),
+            },
+        )
     fig = figures.policy_overview(
         series,
         base / "results" / "fig_overview_policies.png",

@@ -15,6 +15,7 @@ Contents:
 - [R2: random-access decode for training](#results-r2-random-access-decode-for-training)
 - [P1 and X3: a codec in front of the PushT policy](#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht)
 - [P2: a codec in front of SmolVLA on LIBERO](#results-p2-the-same-codecs-in-front-of-smolvla-libero)
+- [P3: SmolVLA on LIBERO with a 96 px camera](#results-p3-smolvla-on-libero-with-a-96-px-camera)
 
 ## How the measurement is defined
 
@@ -564,3 +565,75 @@ Known problems:
   `eee874d`. The commits after that changed only the parsing of control
   conditions and the figure code, not anything the sweep measures.
 - One suite (`libero_spatial`), one policy, one GPU.
+
+## Results (P3: SmolVLA on LIBERO with a 96 px camera)
+
+P1 and P2 differ in frame size, policy and task at once. P3 keeps P2's policy,
+suite, seeds and harness and changes only the frame size the codec sees. Both
+cameras are box-filtered from 360 to 96 px, go through the condition at 96 px
+(padded to 160 px for NVENC, as in P1), and are scaled back to 360 px
+(bilinear) for the policy. HEVC 4:2:0 only, at the six QPs of P1 and P2.
+Predictions P3a to P3c were registered before the full run (`HYPOTHESES.md`;
+a pilot of 80 episodes per condition was disclosed there). Their reference is
+the 96 px run without a codec (`none_r96`), so a drop is what the codec adds on
+top of the smaller camera.
+
+9 conditions, 4,500 episodes, none failed, 5.3 h
+(`results/p3_policy_libero_96.csv`; per episode in
+`results/p3_policy_libero_96_episodes.csv`). Rates are given per pixel of the
+360 px camera, as in P2, and also per pixel actually coded (96 px), and as
+kbit/s per camera at 20 fps. PSNR is against the 360 px frame, so it includes
+the loss from resizing (27.4 dB without any codec).
+
+| Condition | Success (95 % Wilson) | Drop vs `none_r96`, points | bpp (360 px) | bpp (96 px) | kbit/s per camera | RGB PSNR |
+|---|---|---|---|---|---|---|
+| Untouched, 360 px | 85.0 % (81.6 to 87.9) | 1.6 (-2.7 to 5.9) | | | | |
+| Untouched, 96 px (`none_r96`) | 86.6 % (83.3 to 89.3) | reference | | | | 27.4 dB |
+| 4:2:0 round trip, 96 px | 88.2 % (85.1 to 90.7) | -1.6 (-5.7 to 2.5) | | | | 27.3 dB |
+| HEVC QP 16 | 86.8 % (83.6 to 89.5) | -0.2 (-4.4 to 4.0) | 0.0435 | 0.612 | 113 | 27.2 dB |
+| HEVC QP 22 | 84.6 % (81.2 to 87.5) | 2.0 (-2.4 to 6.4) | 0.0261 | 0.367 | 68 | 27.1 dB |
+| HEVC QP 28 | 80.2 % (76.5 to 83.5) | 6.4 (1.8 to 11.0) | 0.0142 | 0.200 | 37 | 26.8 dB |
+| HEVC QP 34 | 67.6 % (63.4 to 71.6) | 19.0 (13.9 to 24.1) | 0.0071 | 0.100 | 18 | 26.2 dB |
+| HEVC QP 40 | 39.2 % (35.0 to 43.5) | 47.4 (42.2 to 52.6) | 0.0038 | 0.053 | 10 | 25.1 dB |
+| HEVC QP 46 | 8.6 % (6.4 to 11.4) | 78.0 (74.1 to 81.9) | 0.0025 | 0.035 | 6.5 | 23.2 dB |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| P3a | Drop of at least 10 points at QP 34 and at least 20 at QP 46 (falsified below 5 at QP 46) | 19.0 (13.9 to 24.1) and 78.0 (74.1 to 81.9) | supported |
+| P3b | Drop below 5 points at QP 16 and 22 (falsified at 10 or more) | -0.2 (-4.4 to 4.0) and 2.0 (-2.4 to 6.4) | supported |
+| P3c | 4:2:0 round trip alone: drop below 5 points (falsified at 10 or more) | -1.6 (-5.7 to 2.5) | supported |
+
+What this shows:
+
+- **Frame size explains most of why LIBERO was robust in P2.** With the same
+  policy, tasks and seeds, every QP from 28 up costs success at 96 px (QP 28's
+  interval just excludes zero), while none did at 360 px. As a share of its
+  reference, SmolVLA keeps 93 % at QP 28 and 78 % at QP 34, against 73 % and
+  47 % for the PushT policy with HEVC. So the larger policy is somewhat more
+  tolerant at the same frame size, but it collapses in the same way at QP 46.
+- **The smaller camera costs nothing by itself.** The untouched 96 px run
+  (86.6 %) is level with the untouched 360 px run (85.0 %), although its frames
+  are at 27.4 dB against the originals. The harm comes from coding the small
+  frame, not from losing resolution. The 360 px repeat also agrees with P2's
+  84.8 %.
+- **Chroma subsampling belongs to the PushT policy, not to the frame size.**
+  The 4:2:0 round trip at 96 px costs SmolVLA nothing (-1.6 points), against
+  7.2 points for PushT at the same size.
+- **For a fixed bit budget, keep the pixels.** At about 20 kbit/s per camera,
+  P2's 360 px stream at HEVC QP 46 (21.9 kbit/s, 86.8 %) keeps full success.
+  The 96 px stream at QP 34 spends about the same (18 kbit/s) and loses
+  19 points. At 360 px the encoder can spend its bits where the task is.
+- **Coding is cheaper at 96 px.** Per frame, encode took 0.27 to 0.28 ms and
+  decode 0.79 to 0.87 ms (2.1 to 2.2 ms at 360 px in P2). Coded conditions
+  took 33.5 to 50.8 min, longer at high QP because failed episodes run to the
+  step limit.
+
+Known problems:
+
+- One codec (HEVC) and one suite, as registered. H.264 and AV1 at 96 px were
+  not run.
+- The policy sees the 96 px frame scaled back up to 360 px, with bilinear
+  filtering. A policy trained on 96 px frames could behave differently.
+- The manifest records commit `0f7a27d` and `dirty: True`. It is written when
+  the sweep ends; at that point the only changes were untracked files (editor
+  settings and this sweep's results), not code.

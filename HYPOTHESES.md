@@ -330,9 +330,9 @@ the code the result was measured with.
 | P2a | supported | 2026-12-16 | eee874d | pooled drops -1.1, -0.8, 0.5 points at QP steps 0-2 |
 | P2b | falsified | 2026-12-16 | eee874d | drops -1.0 (H.264), -2.0 (HEVC), -0.2 (AV1) at step 5, all below 5; success 85-87 % at 28-30 dB |
 | P2c | supported | 2026-12-16 | eee874d | drop -0.4 points (-4.8 to 4.0) |
-| P3a | open | | | |
-| P3b | open | | | |
-| P3c | open | | | |
+| P3a | supported | 2026-12-17 | 0f7a27d | drops 19.0 (13.9 to 24.1) at QP 34 and 78.0 (74.1 to 81.9) at QP 46 |
+| P3b | supported | 2026-12-17 | 0f7a27d | drops -0.2 (QP 16) and 2.0 (QP 22) |
+| P3c | supported | 2026-12-17 | 0f7a27d | drop -1.6 points (-5.7 to 2.5) |
 | P4a | open | | | |
 | P4b | open | | | |
 | P4c | open | | | |
