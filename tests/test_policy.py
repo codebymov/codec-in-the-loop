@@ -145,3 +145,48 @@ def test_resize_condition_and_resample():
     small = resample(flat, 96)
     assert small.shape == (96, 96, 3) and (small == 77).all()
     assert (resample(small, 360) == 77).all()
+
+
+class _CountingEnv:
+    """A vector env whose frame at step t is filled with the value t."""
+
+    num_envs = 2
+
+    def __init__(self):
+        self.t = 0
+
+    def _obs(self):
+        return {"pixels": np.full((2, 8, 8, 3), self.t, np.uint8)}
+
+    def reset(self, seed=None, options=None):
+        self.t = 0
+        return self._obs(), {}
+
+    def step(self, actions):
+        self.t += 1
+        done = np.zeros(2, bool)
+        return self._obs(), np.zeros(2), done, done, {}
+
+
+def test_delay_shows_the_frame_of_d_steps_ago(tmp_path):
+    from cil.policy.codec_env import CodecVectorEnv, Condition, Recorder
+
+    cond = Condition(kind="none", delay=2)
+    assert cond.key == "none_d2"
+    env = CodecVectorEnv(_CountingEnv(), cond, Recorder(cond, tmp_path))
+    seen = [int(env.reset(seed=[0, 1])[0]["pixels"][0, 0, 0, 0])]
+    seen += [int(env.step(None)[0]["pixels"][1, 0, 0, 0]) for _ in range(4)]
+    assert seen == [0, 0, 0, 1, 2]
+
+
+def test_transport_condition_keys():
+    from cil.policy.codec_env import Condition
+
+    common = {"kind": "codec", "codec": "hevc", "embed": "pad", "embed_value": 160}
+    cbr = Condition(**common, rate_control="cbr", kbps=6.5)
+    assert cbr.key == "hevc_cbr6.5k_yuv420p_pad160"
+    assert abs(cbr.spec(160).bitrate - 6500) <= 1
+    lossy = Condition(**common, qp=22, keyframe_interval=10, loss=0.05)
+    assert lossy.key == "hevc_qp22_yuv420p_pad160_g10_loss0.05"
+    with pytest.raises(ValueError):
+        Condition(**common, qp=22, rate_control="cbr", kbps=6.5)

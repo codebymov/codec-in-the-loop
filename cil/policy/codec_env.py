@@ -24,6 +24,24 @@ from cil.policy.stream import Embed, FrameStream, chroma_roundtrip, resample
 KINDS = ("none", "chroma", "codec")
 
 
+def condition_key(c: dict) -> str:
+    """The name of a condition, as in the result CSVs and run directories."""
+    suffix = f"_r{c['resize']}" if c.get("resize") else ""
+    if c.get("keyframe_interval") and c["keyframe_interval"] != 100000:
+        suffix += f"_g{c['keyframe_interval']}"
+    if c.get("loss"):
+        suffix += f"_loss{c['loss']:g}"
+    if c.get("delay"):
+        suffix += f"_d{c['delay']}"
+    if c["kind"] == "none":
+        return f"none{suffix}"
+    if c["kind"] == "chroma":
+        return f"chroma_{c['chroma']}{suffix}"
+    embed = "" if c.get("embed", "none") == "none" else f"_{c['embed']}{c['embed_value']}"
+    rate = f"cbr{c['kbps']:g}k" if c.get("rate_control") == "cbr" else f"qp{c['qp']}"
+    return f"{c['codec']}_{rate}_{c['chroma']}{embed}{suffix}"
+
+
 @dataclass(frozen=True)
 class Condition:
     """What happens to a frame on its way to the policy."""
@@ -42,33 +60,36 @@ class Condition:
     # Frames are box-filtered to ``resize`` px, go through the condition at that size,
     # and are scaled back (bilinear) to the size the policy expects: a smaller camera.
     resize: int | None = None
+    rate_control: str = "constqp"  # constqp | cbr
+    kbps: float | None = None  # target rate of one camera stream under cbr
+    loss: float = 0.0  # probability that a P-frame packet is dropped
+    delay: int = 0  # the policy sees the frame of ``delay`` steps ago (latency)
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"kind must be one of {KINDS}")
-        if self.kind == "codec" and (self.codec is None or self.qp is None):
-            raise ValueError("a codec condition needs a codec and a QP")
+        if self.kind == "codec" and self.codec is None:
+            raise ValueError("a codec condition needs a codec")
+        if self.kind == "codec" and (self.qp is None) == (self.rate_control == "constqp"):
+            raise ValueError("a QP is needed with constqp and not allowed otherwise")
+        if self.rate_control == "cbr" and not self.kbps:
+            raise ValueError("cbr needs a target rate (kbps)")
 
     @property
     def key(self) -> str:
-        size = f"_r{self.resize}" if self.resize else ""
-        if self.kind == "none":
-            return f"none{size}"
-        if self.kind == "chroma":
-            return f"chroma_{self.chroma}{size}"
-        embed = "" if self.embed == "none" else f"_{self.embed}{self.embed_value}"
-        return f"{self.codec}_qp{self.qp}_{self.chroma}{embed}{size}"
+        return condition_key(asdict(self))
 
     def spec(self, coded: int) -> EncodeSpec:
+        cbr = self.rate_control == "cbr"
         return EncodeSpec(
             codec=self.codec,
             width=coded,
             height=coded,
             fps=self.fps,
-            bpp=None,
+            bpp=self.kbps * 1000 / (self.fps * coded * coded) if cbr else None,
             preset=self.preset,
             tune=self.tune,
-            rate_control="constqp",
+            rate_control=self.rate_control,
             qp=self.qp,
             gop_type="ippp",
             gop_length=self.keyframe_interval,
@@ -96,6 +117,8 @@ class EpisodeStats:
     encode_s: float = 0.0
     decode_s: float = 0.0
     task: str = ""  # "<group>_<task id>" as in LeRobot's eval_info.json
+    lost: int = 0  # packets dropped on purpose
+    errors: int = 0  # packets the decoder could not turn into a picture
 
 
 @dataclass
@@ -185,6 +208,7 @@ class CodecVectorEnv:
         self._streams: dict[tuple[str, int], FrameStream] = {}
         self._stats: dict[tuple[str, int], EpisodeStats] = {}
         self._embed: dict[str, Embed] = {}
+        self._history: dict[tuple[str, int], list[np.ndarray]] = {}
 
     def __getattr__(self, name: str):
         return getattr(self.env, name)
@@ -201,6 +225,7 @@ class CodecVectorEnv:
         CodecVectorEnv._holder = self
         self._release()
         self._stats.clear()
+        self._history.clear()
         seeds = list(seed) if isinstance(seed, (list, tuple, np.ndarray)) else None
         cond = self.condition
         for camera, batch in cameras.items():
@@ -225,7 +250,12 @@ class CodecVectorEnv:
                 self._stats[camera, i] = stats
                 self.recorder.episodes.append(stats)
                 if cond.kind == "codec":
-                    self._streams[camera, i] = FrameStream(cond.spec(embed.coded), cond.decoder)
+                    self._streams[camera, i] = FrameStream(
+                        cond.spec(embed.coded),
+                        cond.decoder,
+                        loss=cond.loss,
+                        seed=(stats.seed or 0) * 1000 + i,  # the same losses in every run
+                    )
         self._resets += 1
         self._done[:] = False
 
@@ -245,6 +275,7 @@ class CodecVectorEnv:
                     frame = embed.inverse(stream.push(embed.forward(frame)))
                     stats.bytes = stream.n_bytes
                     stats.encode_s, stats.decode_s = stream.encode_s, stream.decode_s
+                    stats.lost, stats.errors = stream.n_lost, stream.n_errors
                 elif cond.kind == "chroma":
                     frame = chroma_roundtrip(frame, cond.chroma)
                 delivered[i] = resample(frame, source.shape[0]) if cond.resize else frame
@@ -252,6 +283,11 @@ class CodecVectorEnv:
                 diff = source.astype(np.int32) - delivered[i]
                 stats.squared_error += float((diff * diff).sum())
                 self.recorder.keep(stats, source, delivered[i])
+                if cond.delay:  # the error and examples above are of the coded frame
+                    seen = self._history.setdefault((camera, i), [])
+                    seen.append(delivered[i].copy())
+                    del seen[: -cond.delay - 1]
+                    delivered[i] = seen[0]
             out[camera] = delivered
         return _with_cameras(observation, out)
 

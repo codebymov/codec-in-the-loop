@@ -33,44 +33,49 @@ def wilson(successes: int, n: int, z: float = 1.959964) -> tuple[float, float]:
 
 
 def conditions(cfg: dict) -> list[dict]:
-    """The conditions of the config, controls first, as ``Condition`` keyword arguments."""
+    """The conditions of the config, controls first, as ``Condition`` keyword arguments.
+
+    ``controls`` are kinds or mappings; ``grid`` crosses codecs with QP steps;
+    ``conditions`` lists further codec conditions as mappings (CBR, loss, delay).
+    """
     codec, workload = cfg["codec"], cfg["workload"]
     shared = {"chroma": codec["chroma"], "fps": float(workload["fps"])}
     if codec.get("resize"):
         shared["resize"] = int(codec["resize"])
     out = []
-    for control in cfg.get("controls", []):  # a kind, or a mapping that overrides the chroma
+    for control in cfg.get("controls", []):
         spec = {"kind": control} if isinstance(control, str) else dict(control)
         out.append({**shared, **spec})
-    grid = cfg["grid"]
     embed = codec.get("embed") or {"mode": "none", "value": None}
-    for step in grid["qp_step"]:
-        for name in grid["codec"]:
-            out.append(
-                {
-                    "kind": "codec",
-                    "codec": name,
-                    "qp": grid["qp"][name][step],
-                    "preset": codec["preset"],
-                    "tune": codec["tune"],
-                    "embed": embed["mode"],
-                    "embed_value": embed["value"],
-                    "decoder": codec["decoder"],
-                    **shared,
-                }
-            )
+    coded = {
+        "kind": "codec",
+        "preset": codec["preset"],
+        "tune": codec["tune"],
+        "embed": embed["mode"],
+        "embed_value": embed["value"],
+        "decoder": codec["decoder"],
+        **(
+            {"keyframe_interval": codec["keyframe_interval"]}
+            if "keyframe_interval" in codec
+            else {}
+        ),
+        **shared,
+    }
+    grid = cfg.get("grid")
+    if grid:
+        for step in grid["qp_step"]:
+            for name in grid["codec"]:
+                out.append({**coded, "codec": name, "qp": grid["qp"][name][step]})
+    for extra in cfg.get("conditions", []):
+        out.append({**coded, **extra})
     return out
 
 
 def condition_key(cond: dict) -> str:
-    """Same naming as ``cil.policy.codec_env.Condition.key`` (kept free of that import)."""
-    size = f"_r{cond['resize']}" if cond.get("resize") else ""
-    if cond["kind"] == "none":
-        return f"none{size}"
-    if cond["kind"] == "chroma":
-        return f"chroma_{cond['chroma']}{size}"
-    embed = "" if cond["embed"] == "none" else f"_{cond['embed']}{cond['embed_value']}"
-    return f"{cond['codec']}_qp{cond['qp']}_{cond['chroma']}{embed}{size}"
+    """Same naming as ``cil.policy.codec_env.Condition.key``."""
+    from cil.policy.codec_env import condition_key as key
+
+    return key(cond)
 
 
 def _python(cfg: dict) -> Path:
@@ -144,7 +149,7 @@ def run_condition(cfg: dict, cond: dict, run_dir: Path, episodes: int) -> float:
     return seconds
 
 
-def read_condition(run_dir: Path, episodes: int) -> tuple[dict, list[dict]]:
+def read_condition(run_dir: Path, episodes: int, fps: float = 0.0) -> tuple[dict, list[dict]]:
     """Summary row and per-episode rows of a finished condition.
 
     ``episodes`` is per task; a batch completed with extra episodes is cut to that number.
@@ -181,6 +186,8 @@ def read_condition(run_dir: Path, episodes: int) -> tuple[dict, list[dict]]:
         total["coded"] += sum(c["frames"] * c["coded_px"] ** 2 for c in cams)
         total["enc"] += sum(c["encode_s"] for c in cams)
         total["dec"] += sum(c["decode_s"] for c in cams)
+        total["lost"] = total.get("lost", 0) + sum(c.get("lost", 0) for c in cams)
+        total["errors"] = total.get("errors", 0) + sum(c.get("errors", 0) for c in cams)
         rows.append(
             {
                 "task": task,
@@ -210,6 +217,10 @@ def read_condition(run_dir: Path, episodes: int) -> tuple[dict, list[dict]]:
         "psnr_rgb": signal.psnr_from_mse(total["se"] / (total["px"] * 3)),
         "encode_ms_per_frame": total["enc"] / total["frames"] * 1e3,
         "decode_ms_per_frame": total["dec"] / total["frames"] * 1e3,
+        # one camera stream, at the configured frame rate
+        "kbps_per_camera": total["bytes"] * 8 / total["frames"] * fps / 1000,
+        "lost_share": total.get("lost", 0) / total["frames"],
+        "decode_errors": total.get("errors", 0),
     }
     return summary, rows
 
@@ -239,6 +250,11 @@ def run(ctx: common.RunContext) -> int:
             **{k: cond.get(k, "") for k in ("kind", "codec", "qp", "chroma", "embed")},
             "embed_value": cond.get("embed_value") or "",
             "resize": cond.get("resize") or "",
+            "rate_control": cond.get("rate_control", "constqp" if cond["kind"] == "codec" else ""),
+            "kbps": cond.get("kbps") or "",
+            "loss": cond.get("loss") or "",
+            "delay": cond.get("delay") or "",
+            "keyframe_interval": cond.get("keyframe_interval") or "",
             "batch_size": cfg["workload"]["batch_size"],
         }
         try:
@@ -252,7 +268,7 @@ def run(ctx: common.RunContext) -> int:
                 seconds = run_condition(cfg, cond, run_dir, episodes)
             else:
                 seconds = json.loads(done.read_text())["seconds"]
-            summary, eps = read_condition(run_dir, episodes)
+            summary, eps = read_condition(run_dir, episodes, float(cfg["workload"]["fps"]))
         except Exception as exc:
             ctx.fail(f"condition {key}", exc)
             rows.append({**base, "status": "failed", "error": " ".join(str(exc).split())[:300]})

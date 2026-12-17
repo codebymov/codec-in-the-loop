@@ -1,0 +1,56 @@
+# P4: realistic transport in front of the PushT policy (HYPOTHESES.md, P4).
+# Same harness, policy, seeds and HEVC 4:2:0 settings as P1. Three arms:
+# latency (frames untouched, delivered late), low-delay CBR at P1's mean rates,
+# and packet loss with a keyframe every second.
+id: p4_policy_pusht_transport
+runner: policy
+hypotheses: [P4a, P4b, P4c]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  lerobot_args:
+    - --policy.path=lerobot/diffusion_pusht
+    - --env.type=pusht
+    - --policy.device=cuda
+  seed: 1000
+  episodes: 500
+  batch_size: 8
+  source_px: 96
+  fps: 10
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp        # unless a condition below sets cbr
+  chroma: yuv420p
+  keyframes: episode_start
+  embed: {mode: pad, value: 160}
+  decoder: nvdec
+
+controls:
+  - none
+  - {kind: none, delay: 1}     # 100 ms at 10 fps
+  - {kind: none, delay: 2}
+  - {kind: none, delay: 4}
+
+conditions:
+  # Low-delay CBR (VBV of one frame) at the mean per-camera rate of P1's HEVC
+  # at QP 22, 28 and 34 (9.3, 6.6 and 4.9 kbit/s).
+  - {codec: hevc, rate_control: cbr, kbps: 9.3}
+  - {codec: hevc, rate_control: cbr, kbps: 6.6}
+  - {codec: hevc, rate_control: cbr, kbps: 4.9}
+  # QP 22 with a keyframe every 10 frames, without and with dropped P-frame packets.
+  - {codec: hevc, qp: 22, keyframe_interval: 10}
+  - {codec: hevc, qp: 22, keyframe_interval: 10, loss: 0.01}
+  - {codec: hevc, qp: 22, keyframe_interval: 10, loss: 0.05}
+# 4 controls + 6 = 10 conditions of 500 episodes
+
+measure:
+  metrics: [success_rate, bpp_source, psnr_rgb, kbps_per_camera, lost_share]
+
+output:
+  runs: cache/p4/
+  csv: results/p4_policy_pusht_transport.csv
+  episodes_csv: results/p4_policy_pusht_transport_episodes.csv
+  manifest: results/p4_policy_pusht_transport.manifest.json

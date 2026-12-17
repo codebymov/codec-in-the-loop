@@ -101,13 +101,25 @@ def _encoder_options(spec: EncodeSpec) -> tuple[str, dict[str, str]]:
     encoder = pairs.pop("-c:v")
     options = {k.lstrip("-").removesuffix(":v"): v for k, v in pairs.items()}
     options["delay"] = "0"  # hand every packet back at once
+    if spec.rate_control == "cbr":
+        # Low-delay streaming: a buffer of one frame's worth of bits.
+        options["bufsize"] = str(round(spec.bitrate / spec.fps))
     return encoder, options
 
 
 class FrameStream:
-    """Encode and decode one stream a frame at a time. Holds one NVENC session."""
+    """Encode and decode one stream a frame at a time. Holds one NVENC session.
 
-    def __init__(self, spec: EncodeSpec, decoder: str = "nvdec") -> None:
+    With ``loss`` > 0 each P-frame packet is dropped with that probability
+    (keyframes always arrive). A dropped packet is never decoded: the receiver
+    shows its last picture again, and later P-frames decode against a missing
+    reference, as the decoder conceals it. A packet the decoder rejects is
+    treated the same way.
+    """
+
+    def __init__(
+        self, spec: EncodeSpec, decoder: str = "nvdec", loss: float = 0.0, seed: int = 0
+    ) -> None:
         import av
 
         if decoder not in DECODERS:
@@ -122,6 +134,11 @@ class FrameStream:
         self.n_bytes = 0
         self.encode_s = 0.0
         self.decode_s = 0.0
+        self.loss = loss
+        self.n_lost = 0  # packets dropped on purpose
+        self.n_errors = 0  # packets the decoder could not turn into a picture
+        self._rng = np.random.default_rng(seed)
+        self._last: np.ndarray | None = None
         encoder, options = _encoder_options(spec)
         try:
             enc = av.CodecContext.create(encoder, "w")
@@ -192,18 +209,33 @@ class FrameStream:
         t1 = time.perf_counter()
         if len(packets) != 1:
             raise CodecError(f"{self.spec.key}: {len(packets)} packets for one frame")
-        try:
-            frames = self._dec.decode(packets[0])
-        except Exception as exc:
-            raise CodecError(f"decode {self.spec.key}: {exc}") from exc
-        if len(frames) != 1:
-            raise CodecError(f"{self.spec.key}: decoder returned {len(frames)} frames for one")
-        out = self._rgb(frames[0])
-        self.decode_s += time.perf_counter() - t1
+        packet = packets[0]
         self.encode_s += t1 - t0
         self.n_frames += 1
-        self.n_bytes += packets[0].size
-        return out
+        self.n_bytes += packet.size
+        if self.loss and not packet.is_keyframe and self._rng.random() < self.loss:
+            self.n_lost += 1
+            return self._held()
+        try:
+            frames = self._dec.decode(packet)
+        except Exception as exc:
+            if not self.loss:
+                raise CodecError(f"decode {self.spec.key}: {exc}") from exc
+            frames = []
+        if len(frames) != 1:
+            if not self.loss:
+                raise CodecError(f"{self.spec.key}: decoder returned {len(frames)} frames for one")
+            self.n_errors += 1
+            self.decode_s += time.perf_counter() - t1
+            return self._held()
+        self._last = self._rgb(frames[0])
+        self.decode_s += time.perf_counter() - t1
+        return self._last
+
+    def _held(self) -> np.ndarray:
+        if self._last is None:
+            raise CodecError(f"{self.spec.key}: no picture to hold before the first keyframe")
+        return self._last
 
     def close(self) -> None:
         """Release the NVENC session (the GPU allows only a few at once)."""

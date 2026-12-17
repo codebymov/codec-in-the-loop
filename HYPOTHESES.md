@@ -272,6 +272,39 @@ These pilot episodes are not part of the results.
 - **Why it matters:** PushT lost 7.2 points to 4:2:0 at 96 px; if SmolVLA does
   not, the chroma effect belongs to the policy, not to the frame size.
 
+## P4: realistic transport in front of the PushT policy (registered 2026-12-17)
+
+Registered before any run of `configs/experiments/p4_policy_pusht_transport.yaml`;
+the stream code was checked on synthetic frames only. P1 to P3 isolate the codec
+at constant QP. A robot that streams its camera also meets latency, a rate
+controller and lost packets. Same policy, seeds and HEVC 4:2:0 settings as P1;
+conventions as in P1, with the untouched condition of this sweep as reference
+unless stated. The policy runs 8 actions per inference on its last
+2 observations, at 10 fps.
+
+### P4a: latency matters only from a few hundred milliseconds
+
+- **Prediction:** frames delivered 1 step late (100 ms) cost less than 5
+  points; 4 steps late (400 ms) cost at least 10 points.
+- **Falsified if:** 4 steps late costs less than 3 points.
+
+### P4b: low-delay CBR costs success against constant QP at the same rate
+
+- **Prediction:** CBR with a one-frame buffer at 9.3, 6.6 and 4.9 kbit/s per
+  camera (P1's mean HEVC rates at QP 22, 28 and 34) succeeds at least 5 points
+  less than P1's constant-QP condition at that QP, at each rate. This compares
+  across sweeps (P1 and P4), whose untouched references may differ by a few
+  points; the difference of the two references is reported with it.
+- **Falsified if:** CBR does as well or better than constant QP at all three
+  rates.
+
+### P4c: lost packets cost more than the codec
+
+- **Prediction:** with a keyframe every 10 frames at QP 22, dropping 5 % of the
+  P-frame packets costs at least 10 points against the same stream without
+  loss; dropping 1 % costs less than 5 points.
+- **Falsified if:** 5 % loss costs less than 3 points.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -300,4 +333,7 @@ the code the result was measured with.
 | P3a | open | | | |
 | P3b | open | | | |
 | P3c | open | | | |
+| P4a | open | | | |
+| P4b | open | | | |
+| P4c | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |
