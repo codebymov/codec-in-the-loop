@@ -235,7 +235,7 @@ succeeded with HEVC at QP 28, at about 40 dB (agent view) and 36 to 37 dB
 
 ## Results log
 
-Statuses were set on 2026-12-16 from the numbers in `README.md`. A prediction
+Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
 counts as supported only when every part of it holds; when a part fails without
 meeting the falsification criterion, the status is inconclusive. The commit is
 the code the result was measured with.
