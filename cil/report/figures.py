@@ -549,3 +549,52 @@ def t1_success(series: list[dict], path: Path, title: str) -> Path:
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path
+
+
+B1_BARS = [
+    ("none", "untouched, 360 px", "#9cc3f0"),
+    ("hevc_qp46_yuv420p", "HEVC QP 46, 360 px", "#257de0"),
+    ("none_r96", "untouched, 96 px", "#f8b98f"),
+    ("hevc_qp34_yuv420p_pad160_r96", "HEVC QP 34, 96 px", "#f47230"),
+]
+
+
+def b1_success(groups: list[dict], path: Path, title: str) -> Path:
+    """Success of the four B1 conditions per LIBERO suite, with 95 % Wilson intervals.
+
+    ``groups`` holds dicts with ``label`` (the suite) and ``rows`` (result rows by
+    condition key); a condition a suite lacks is left out.
+    """
+    from cil.runner.policy import wilson
+
+    fig, ax = plt.subplots(figsize=(8.0, 4.0))
+    _style(ax, "", "task success (%)", title)
+    width = 0.8 / len(B1_BARS)
+    for j, (key, label, colour) in enumerate(B1_BARS):
+        xs, ys, lo, hi = [], [], [], []
+        for i, g in enumerate(groups):
+            ok = [r for r in g["rows"] if r["condition"] == key and r.get("status") == "ok"]
+            if not ok:
+                continue
+            r = ok[0]
+            k, n = int(r["successes"]), int(r["episodes"])
+            low, high = wilson(k, n)
+            y = 100 * k / n
+            xs.append(i + (j - (len(B1_BARS) - 1) / 2) * width)
+            ys.append(y)
+            lo.append(y - 100 * low)
+            hi.append(100 * high - y)
+        ax.bar(xs, ys, width * 0.9, color=colour, label=label, zorder=2)
+        if xs:
+            ax.errorbar(
+                xs, ys, yerr=[lo, hi], fmt="none", ecolor=INK, elinewidth=0.8, capsize=2, zorder=3
+            )
+    ax.set_xticks(range(len(groups)), [g["label"] for g in groups])
+    ax.set_ylim(0, 110)
+    ax.set_yticks(range(0, 101, 20))
+    ax.legend(frameon=False, fontsize=8, labelcolor=INK2, loc="upper center", ncol=4)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path

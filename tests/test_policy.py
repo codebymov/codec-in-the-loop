@@ -259,3 +259,34 @@ def test_t1_analysis_gains_and_verdicts():
     same = t1_analysis(clean, clean)
     assert same["verdicts"]["T1a"] == "falsified" and same["verdicts"]["T1b"] == "falsified"
     assert same["verdicts"]["T1c"] == "falsified"  # 8 points from 4:2:0, as the clean policy
+
+
+def _b1_rows(success: dict[str, int], n: int = 320) -> list[dict]:
+    from cil.report.analysis import B1_KEYS
+
+    return [
+        {
+            "condition": B1_KEYS[k],
+            "successes": str(s),
+            "episodes": str(n),
+            "status": "ok",
+            "bpp_source": "0.01",
+            "psnr_rgb": "30",
+        }
+        for k, s in success.items()
+    ]
+
+
+def test_b1_analysis_drops_and_verdicts():
+    from cil.report.analysis import b1_analysis, b1_markdown
+
+    good = {"none": 280, "qp46": 278, "none_r96": 282, "qp34_r96": 230}
+    r = b1_analysis({s: _b1_rows(good) for s in ("object", "goal", "10")})
+    assert r["suites"]["goal"]["drops"]["qp34_r96"]["drop_points"] == pytest.approx(100 * 52 / 320)
+    assert r["verdicts"] == {"B1a": "supported", "B1b": "supported", "B1c": "supported"}
+    assert "| B1a |" in b1_markdown(r)
+    bad = {"none": 280, "qp46": 240, "none_r96": 240, "qp34_r96": 238}
+    r = b1_analysis({"object": _b1_rows(good), "goal": _b1_rows(good), "10": _b1_rows(bad)})
+    assert r["verdicts"]["B1a"] == "falsified" and r["verdicts"]["B1c"] == "falsified"
+    assert r["verdicts"]["B1b"] == "inconclusive"  # below 5 in one suite, not in every
+    assert b1_analysis({"object": _b1_rows(good)})["verdicts"]["B1a"] == "incomplete"

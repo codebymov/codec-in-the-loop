@@ -205,6 +205,44 @@ def _report_t1(base) -> int:
     return 0
 
 
+def _report_b1(base) -> int:
+    """B1: tables and verdicts across LIBERO suites, and their figure."""
+    from cil.report import analysis, figures
+    from cil.runner import common
+
+    rows = {}
+    for suite in analysis.B1_SUITES:
+        path = base / "results" / f"b1_libero_{suite}.csv"
+        if path.exists():
+            rows[suite] = common.read_csv(path)
+        else:
+            print(f"{path} not found; {suite} left out")
+    if not rows:
+        raise SystemExit("no B1 results found")
+    # libero_spatial for comparison: P3 for the untouched and 96 px runs, P2 for QP 46
+    spatial = []
+    for name, keys in (
+        ("p3_policy_libero_96.csv", {"none", "none_r96", "hevc_qp34_yuv420p_pad160_r96"}),
+        ("p2_policy_libero.csv", {"hevc_qp46_yuv420p"}),
+    ):
+        path = base / "results" / name
+        if path.exists():
+            spatial += [r for r in common.read_csv(path) if r["condition"] in keys]
+    result = analysis.b1_analysis(rows, spatial or None)
+    out = base / "results" / "b1_analysis.json"
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    print(analysis.b1_markdown(result))
+    groups = [{"label": "libero_spatial\n(P2, P3)", "rows": spatial}] if spatial else []
+    groups += [{"label": f"libero_{s}", "rows": r} for s, r in rows.items()]
+    fig = figures.b1_success(
+        groups,
+        base / "results" / "fig_b1_suites.png",
+        "SmolVLA on four LIBERO suites (320 episodes per bar; libero_spatial 500)",
+    )
+    print(f"wrote {out}\nwrote {fig}")
+    return 0
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -234,6 +272,8 @@ def _cmd_report(args: argparse.Namespace) -> int:
         return _report_overview(base)
     if args.experiment == "t1":
         return _report_t1(base)
+    if args.experiment == "b1":
+        return _report_b1(base)
     if args.experiment in POLICY_CONFIGS:
         cfg = config.load(REPO_ROOT / "configs/experiments" / POLICY_CONFIGS[args.experiment])
         csv_path = base / cfg["output"]["csv"]
@@ -366,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--grid", default="grid_v01", help="E1 grid the results belong to")
     p_rep.add_argument(
         "--experiment",
-        choices=["e1e2", "r2", "p1", "p2", "overview", "t1"],
+        choices=["e1e2", "r2", "p1", "p2", "overview", "t1", "b1"],
         default="e1e2",
         help="which results to report",
     )

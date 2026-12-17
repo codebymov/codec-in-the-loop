@@ -589,3 +589,132 @@ def t1_markdown(result: dict) -> str:
         f"(falsified at 10 or more) | {gi(result['clean_cost'])} below | {v['T1d']} |",
     ]
     return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------- B1: breadth
+
+B1_SUITES = ("object", "goal", "10")
+B1_KEYS = {
+    "none": "none",
+    "none_r96": "none_r96",
+    "qp46": "hevc_qp46_yuv420p",
+    "qp34_r96": "hevc_qp34_yuv420p_pad160_r96",
+}
+
+
+def _b1_suite(rows: list[dict]) -> dict:
+    """Success of the four B1 conditions and the three registered drops for one suite."""
+    by_key = {r["condition"]: r for r in rows if r.get("status") == "ok"}
+    out: dict = {"conditions": {}}
+    for name, key in B1_KEYS.items():
+        r = by_key.get(key)
+        if r is None:
+            continue
+        k, n = int(r["successes"]), int(r["episodes"])
+        out["conditions"][name] = {
+            "successes": k,
+            "episodes": n,
+            "success_rate": k / n,
+            "bpp_source": num(r.get("bpp_source", 0)),
+            "psnr_rgb": num(r.get("psnr_rgb", "nan")),
+        }
+    c = out["conditions"]
+
+    def drop(ref: str, test: str) -> dict | None:
+        if ref not in c or test not in c:
+            return None
+        return _drop(c[ref], c[test]["successes"], c[test]["episodes"])
+
+    out["drops"] = {
+        "qp46": drop("none", "qp46"),  # B1a
+        "qp34_r96": drop("none_r96", "qp34_r96"),  # B1b
+        "r96": drop("none", "none_r96"),  # B1c
+    }
+    return out
+
+
+def b1_analysis(suite_rows: dict[str, list[dict]], spatial: dict | None = None) -> dict:
+    """B1: drops per suite and verdicts B1a to B1c.
+
+    ``suite_rows`` maps a suite name to its result rows. Verdicts use the B1
+    suites only; ``spatial`` (rows from P2 and P3, keyed like ``B1_KEYS``) is
+    reported alongside for comparison and does not enter them. A verdict needs
+    every registered suite; with one missing it is ``incomplete``.
+    """
+    suites = {s: _b1_suite(rows) for s, rows in suite_rows.items()}
+    suites_ctx = {"spatial": _b1_suite(spatial)} if spatial is not None else {}
+
+    def points(key: str) -> list[float] | None:
+        vals = [suites.get(s, {}).get("drops", {}).get(key) for s in B1_SUITES]
+        if any(v is None for v in vals):
+            return None
+        return [v["drop_points"] for v in vals]
+
+    a, b, c = points("qp46"), points("qp34_r96"), points("r96")
+    verdicts = {
+        "B1a": "incomplete" if a is None else _verdict(max(a) < 5, max(a) >= 10),
+        "B1b": "incomplete" if b is None else _verdict(min(b) >= 10, max(b) < 5),
+        "B1c": "incomplete" if c is None else _verdict(max(abs(x) for x in c) <= 5, max(c) >= 10),
+    }
+    return {"suites": suites, "context": suites_ctx, "verdicts": verdicts}
+
+
+def b1_markdown(result: dict) -> str:
+    """The two tables of the B1 section of docs/RESULTS.md."""
+
+    def rate(d: dict | None) -> str:
+        if d is None:
+            return "n/a"
+        from cil.runner.policy import wilson
+
+        lo, hi = wilson(d["successes"], d["episodes"])
+        return f"{100 * d['success_rate']:.1f} % ({100 * lo:.1f} to {100 * hi:.1f})"
+
+    def drop(d: dict | None) -> str:
+        if d is None:
+            return "n/a"
+        return f"{d['drop_points']:.1f} ({d['drop_lo']:.1f} to {d['drop_hi']:.1f})"
+
+    lines = [
+        "| Suite | Untouched, 360 px | HEVC QP 46, 360 px | Untouched, 96 px | HEVC QP 34, 96 px |",
+        "|---|---|---|---|---|",
+    ]
+    names = {"object": "`libero_object`", "goal": "`libero_goal`", "10": "`libero_10`"}
+    rows = [(names.get(s, s), r) for s, r in result["suites"].items()]
+    rows += [("`libero_spatial` (P2, P3; 500 episodes)", r) for r in result["context"].values()]
+    for name, r in rows:
+        c = r["conditions"]
+        lines.append(
+            f"| {name} | {rate(c.get('none'))} | {rate(c.get('qp46'))} "
+            f"| {rate(c.get('none_r96'))} | {rate(c.get('qp34_r96'))} |"
+        )
+    lines += [
+        "",
+        "| Suite | QP 46 at 360 px vs untouched 360 px (B1a) | QP 34 at 96 px vs untouched "
+        "96 px (B1b) | 96 px vs 360 px, both untouched (B1c) |",
+        "|---|---|---|---|",
+    ]
+    for name, r in rows:
+        d = r["drops"]
+        lines.append(f"| {name} | {drop(d['qp46'])} | {drop(d['qp34_r96'])} | {drop(d['r96'])} |")
+
+    def measured(key: str) -> str:
+        parts = []
+        for s in B1_SUITES:
+            d = result["suites"].get(s, {}).get("drops", {}).get(key)
+            parts.append(f"{s} {d['drop_points']:.1f}" if d else f"{s} n/a")
+        return ", ".join(parts)
+
+    v = result["verdicts"]
+    lines += [
+        "",
+        "| | Prediction | Measured drops, points | Status |",
+        "|---|---|---|---|",
+        "| B1a | HEVC QP 46 at 360 px costs less than 5 points in each suite (falsified at "
+        f"10 or more in any) | {measured('qp46')} | {v['B1a']} |",
+        "| B1b | HEVC QP 34 at 96 px costs at least 10 points in each suite (falsified below "
+        f"5 in every suite) | {measured('qp34_r96')} | {v['B1b']} |",
+        "| B1c | Untouched 96 px within 5 points of untouched 360 px in each suite (falsified "
+        f"at 10 or more below in any) | {measured('r96')} | {v['B1c']} |",
+    ]
+    return "\n".join(lines) + "\n"
