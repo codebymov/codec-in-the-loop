@@ -24,13 +24,14 @@ moderate QP and 78 at the harshest.
 | What goes first in a small frame? | Chroma subsampling (4:2:0) with no codec at all, and HEVC 4:4:4 | Colour, for PushT: 4:2:0 alone costs 7.2 points, and 4:4:4 wins back 6 to 9 points at every QP. SmolVLA does not care |
 | What does a real link do to it? | Delay, low-delay CBR and packet loss in front of PushT | Up to 200 ms of delay costs nothing measurable and 400 ms costs 10 points. Losing 5 % of P-frames, with a keyframe every second, costs nothing measurable |
 | Where does hardware decode pay off for training data? | NVDEC straight into GPU tensors, sequential and random access | From 1024 px: 5 to 6.6 times software decode, and copies through host memory take 65 to 93 % of the time. A keyframe every 8 frames gives 12.5 times the random-access throughput for 1.7 times the bits |
-| Can training on coded frames fix it? Does it hold on other tasks? | PushT fine-tuned on coded frames; SmolVLA on three more LIBERO suites | Running, results on 18 December |
+| Can training on coded frames fix it? | The PushT policy fine-tuned twice, on clean and on coded demonstrations, then both put through the codec | Only partly. The coded fine-tune loses about 8 points less at QP 34 and 40, nothing less at QP 28, and still loses 39 points at QP 40. It costs nothing on clean frames |
+| Does it hold on other tasks? | SmolVLA on three more LIBERO suites | Running, results on 18 December |
 
 Every prediction was written down in [`HYPOTHESES.md`](HYPOTHESES.md),
 with the number at which it would count as wrong, before the run that tests
 it (two later sets are marked as such). Several turned out wrong and are
 reported that way. Everything ran on one machine (RTX 5060 Ti, driver 580,
-FFmpeg 8.1): 32,500 policy episodes and about 89,000 coded clip measurements.
+FFmpeg 8.1): 37,500 policy episodes and about 89,000 coded clip measurements.
 Tables, intervals and known problems for each experiment are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
@@ -98,6 +99,14 @@ The same results in more detail, with links to each experiment's section of
    keyframe every second, losing 5 % of P-frame packets costs 0.4 points
    (-5.8 to 6.6); the prediction that losses would cost at least 10 (P4c) was
    falsified. [P4](docs/RESULTS.md#results-p4-latency-cbr-and-packet-loss-in-front-of-pusht)
+9. **Training on coded frames softens the harm but does not remove it.**
+   Fine-tuning the PushT policy on demonstrations coded at a few QPs cuts its
+   loss by 8.4 points at HEVC QP 34 and 7.8 at QP 40 (QP 40 was not in the
+   training data), at no cost on clean frames. It gains nothing at QP 28,
+   still loses 39 points at QP 40, and still loses 9.0 points to 4:2:0 alone
+   (the prediction was below 3). For this policy the QP, and the frame size,
+   remain the main levers.
+   [T1](docs/RESULTS.md#results-t1-fine-tuning-the-pusht-policy-on-coded-frames)
 
 ## Recommended settings (this machine and these workloads)
 
@@ -107,6 +116,7 @@ The same results in more detail, with links to each experiment's section of
 | Streaming small camera frames (around 100 px) to a policy | HEVC 4:4:4 at QP 22 or below; avoid 4:2:0 | X3 |
 | Streaming 360 px frames to a SmolVLA-like policy | AV1 4:2:0 even at QP 224 (about 0.011 bpp, or about 30 kbit/s per camera at 20 fps), after checking with that policy | P2 |
 | A camera link with a fixed bit budget | Keep the full frame and raise the QP; do not shrink the frame to save bits | P2 against P3 |
+| A policy that will see coded frames | Include coded demonstrations in fine-tuning (free on clean frames, about 8 points back at harsh QPs), but still choose the QP as if it were not there | T1 |
 | Any new policy | Measure closed-loop success before choosing a QP; do not set it from PSNR or VMAF | P1 against P2; H3 |
 | Training data, random single frames or 16-frame clips | Keyframe every 8 frames; NVDEC from 1024 px up, CPU decode at 256 px | R2 |
 | Training data, read sequentially | Long keyframe interval (250) | R2 |
@@ -212,7 +222,7 @@ uv run cil run configs/experiments/r2_random_access.yaml --tiny
 uv run cil report --experiment r2 --tiny                   # R2 figure
 ```
 
-The policy experiments (P1, P2, X3) run LeRobot's own `lerobot-eval` in a
+The policy experiments (P1 to P4, X3, T1, B1) run LeRobot's own `lerobot-eval` in a
 separate environment, with every camera frame passed through the codec
 (`cil/policy/`):
 
@@ -223,11 +233,14 @@ uv run cil run configs/experiments/p1_policy_pusht.yaml --tiny   # 2 conditions,
 uv run cil run configs/experiments/p2_policy_libero.yaml         # full LIBERO sweep, about 12 h
 uv run cil run configs/experiments/p3_policy_libero_96.yaml      # LIBERO with a 96 px camera, about 5.3 h
 uv run cil run configs/experiments/p4_policy_pusht_transport.yaml # PushT with CBR, delay and loss, about 7.6 h
-uv run cil report --experiment p2                                # analysis JSON and figure
+cache/envs/lerobot/bin/python -m cil.policy.finetune build configs/experiments/t1_finetune_pusht.yaml
+cache/envs/lerobot/bin/python -m cil.policy.finetune train configs/experiments/t1_finetune_pusht.yaml clean  # and coded
+uv run cil run configs/experiments/t1_eval_clean.yaml            # and t1_eval_coded.yaml, about 3.8 h each
+uv run cil report --experiment p2                                # analysis JSON and figure (also t1, b1)
 uv run cil report --experiment overview                          # front-page figure
 ```
 
-A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4) or 4.5 h (X3) on this machine.
+A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4), 4.5 h (X3) or 9.2 h (T1: 1.6 h training, 7.6 h evaluation) on this machine.
 Every finished condition is kept under `cache/<experiment>/`, so a stopped
 sweep continues where it left off; `--conditions` runs a subset.
 
@@ -256,10 +269,10 @@ In the order I would do them:
    360 px would test the same thing from the other side.
 2. **Realistic transport.** Done in P4 for PushT (delay, CBR, random packet
    loss). Still to do: bursty loss, and the end-to-end latency of a real link.
-3. **Training on coded frames.** Does a policy fine-tuned on coded frames lose
-   its sensitivity? This decides whether the fix is a codec setting or a data
-   augmentation. T1 (running) fine-tunes the PushT policy on clean and on
-   coded demonstrations and evaluates both.
+3. **Training on coded frames.** Done in T1 for PushT: it recovers about
+   8 points at harsh QPs and costs nothing, so the fix stays mostly a codec
+   setting. Still to do: several seeds per arm, a larger share of harsh
+   levels in the training data, and training from scratch.
 4. **Breadth.** Add the other LIBERO suites (object, goal, long-horizon) and a
    larger policy (pi0.5), both cut for time. Repeat each condition, and find
    why the PushT baseline is below its model card.

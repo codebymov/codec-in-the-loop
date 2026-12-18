@@ -1,0 +1,130 @@
+{
+  "arms": {
+    "clean": {
+      "none": {
+        "successes": 305,
+        "episodes": 500,
+        "success_rate": 0.61
+      },
+      "chroma": {
+        "episodes": 500,
+        "successes": 227,
+        "success_rate": 0.454,
+        "drop_points": 15.599999999999998,
+        "drop_lo": 9.490682829644541,
+        "drop_hi": 21.709317170355455
+      },
+      "qp28": {
+        "episodes": 500,
+        "successes": 198,
+        "success_rate": 0.396,
+        "drop_points": 21.4,
+        "drop_lo": 15.345636458883558,
+        "drop_hi": 27.45436354111644,
+        "bpp_source": 0.07113218938944978
+      },
+      "qp34": {
+        "episodes": 500,
+        "successes": 127,
+        "success_rate": 0.254,
+        "drop_points": 35.6,
+        "drop_lo": 29.869662532799662,
+        "drop_hi": 41.33033746720034,
+        "bpp_source": 0.05240470260224588
+      },
+      "qp40": {
+        "episodes": 500,
+        "successes": 69,
+        "success_rate": 0.138,
+        "drop_points": 47.199999999999996,
+        "drop_lo": 41.96378379056021,
+        "drop_hi": 52.436216209439785,
+        "bpp_source": 0.03616232672904817
+      }
+    },
+    "coded": {
+      "none": {
+        "successes": 312,
+        "episodes": 500,
+        "success_rate": 0.624
+      },
+      "chroma": {
+        "episodes": 500,
+        "successes": 267,
+        "success_rate": 0.534,
+        "drop_points": 8.999999999999996,
+        "drop_lo": 2.9052634695173207,
+        "drop_hi": 15.094736530482672
+      },
+      "qp28": {
+        "episodes": 500,
+        "successes": 199,
+        "success_rate": 0.398,
+        "drop_points": 22.599999999999998,
+        "drop_lo": 16.563836397180737,
+        "drop_hi": 28.63616360281926,
+        "bpp_source": 0.07161234470886614
+      },
+      "qp34": {
+        "episodes": 500,
+        "successes": 176,
+        "success_rate": 0.352,
+        "drop_points": 27.200000000000003,
+        "drop_lo": 21.23747511200163,
+        "drop_hi": 33.16252488799837,
+        "bpp_source": 0.053601126041759255
+      },
+      "qp40": {
+        "episodes": 500,
+        "successes": 115,
+        "success_rate": 0.23,
+        "drop_points": 39.4,
+        "drop_lo": 33.77562640216708,
+        "drop_hi": 45.02437359783292,
+        "bpp_source": 0.03709830089757622
+      }
+    }
+  },
+  "gain": {
+    "qp28": {
+      "points": -1.1999999999999993,
+      "lo": -9.749303417706027,
+      "hi": 7.349303417706029
+    },
+    "qp34": {
+      "points": 8.399999999999999,
+      "lo": 0.13026780796379,
+      "hi": 16.669732192036207
+    },
+    "qp40": {
+      "points": 7.799999999999997,
+      "lo": 0.11550010996160864,
+      "hi": 15.484499890038386
+    },
+    "chroma": {
+      "points": 6.600000000000001,
+      "lo": -2.029575288738142,
+      "hi": 15.229575288738145
+    },
+    "mean_qp": {
+      "points": 4.9999999999999964,
+      "lo": -1.8179532756783674,
+      "hi": 11.81795327567836
+    }
+  },
+  "mean_drop": {
+    "clean": 34.73333333333333,
+    "coded": 29.73333333333333
+  },
+  "clean_cost": {
+    "points": -1.4000000000000012,
+    "lo": -7.425360069572608,
+    "hi": 4.625360069572605
+  },
+  "verdicts": {
+    "T1a": "inconclusive",
+    "T1b": "inconclusive",
+    "T1c": "falsified",
+    "T1d": "supported"
+  }
+}

@@ -412,10 +412,10 @@ the code the result was measured with.
 | P4a | supported | 2026-12-17 | 0f7a27d | drops 1.6 (100 ms) and 10.2 (4.1 to 16.3; 400 ms) |
 | P4b | inconclusive | 2026-12-17 | 0f7a27d | CBR 47.0 / 48.8 / 45.4 % against P1 QP 22/28/34 at 49.0 / 42.2 / 26.8 %; not 5 points below at any rate, 2.0 below at 9.3 kbit/s; CBR overshot its targets by 11-30 % |
 | P4c | falsified | 2026-12-17 | 0f7a27d | 5 % loss costs 0.4 points (-5.8 to 6.6), 1 % costs -0.8 |
-| T1a | open | | | |
-| T1b | open | | | |
-| T1c | open | | | |
-| T1d | open | | | |
+| T1a | inconclusive | 2026-12-18 | a0eb00a | mean drop over QP 28/34/40: 34.7 (clean) vs 29.7 (coded); gain 5.0 (-1.8 to 11.8), predicted >= 10 |
+| T1b | inconclusive | 2026-12-18 | a0eb00a | gain -1.2 (-9.7 to 7.3) at QP 28 and 7.8 (0.1 to 15.5) at QP 40; 8.4 at QP 34 (in training) |
+| T1c | falsified | 2026-12-18 | a0eb00a | coded policy loses 9.0 points (2.9 to 15.1) to 4:2:0; clean fine-tune 15.6 |
+| T1d | supported | 2026-12-18 | a0eb00a | coded policy 62.4 % untouched vs 61.0 % clean |
 | B1a | open | | | |
 | B1b | open | | | |
 | B1c | open | | | |

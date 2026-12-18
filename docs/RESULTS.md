@@ -17,6 +17,7 @@ Contents:
 - [P2: a codec in front of SmolVLA on LIBERO](#results-p2-the-same-codecs-in-front-of-smolvla-libero)
 - [P3: SmolVLA on LIBERO with a 96 px camera](#results-p3-smolvla-on-libero-with-a-96-px-camera)
 - [P4: latency, CBR and packet loss in front of PushT](#results-p4-latency-cbr-and-packet-loss-in-front-of-pusht)
+- [T1: fine-tuning the PushT policy on coded frames](#results-t1-fine-tuning-the-pusht-policy-on-coded-frames)
 
 ## How the measurement is defined
 
@@ -722,3 +723,101 @@ Known problems:
   sweep ends. The sweep started at 10:16 from `0f7a27d`. The commits after
   that changed the report figure and added the T1 training module, which the
   evaluation does not import.
+
+## Results (T1: fine-tuning the PushT policy on coded frames)
+
+P1 to P4 treat the policy as fixed. T1 asks whether its sensitivity to the
+codec is a property of the data it was trained on, which would make the fix a
+data augmentation rather than a codec setting. Predictions T1a to T1d were
+registered before any training or evaluation (`HYPOTHESES.md`, commit
+`a0eb00a`).
+
+Setup (`configs/experiments/t1_finetune_pusht.yaml`): two fine-tunes of
+`lerobot/diffusion_pusht` on `lerobot/pusht_image` (206 demonstrations, 25,650
+frames), identical apart from the images.
+
+- **Clean:** frames as recorded. This is the control for the effect of
+  fine-tuning itself.
+- **Coded:** each demonstration passed through one of five levels as one
+  stream, exactly as the evaluation harness codes a camera: untouched (42
+  demonstrations), 4:2:0 round trip, and HEVC 4:2:0 at QP 22, 34 and 46 (41
+  each). Mean RGB PSNR of the training frames: 40.3 dB (4:2:0), 38.9 dB
+  (QP 22), 35.0 dB (QP 34), 28.3 dB (QP 46).
+
+LeRobot's stock recipe (Adam, lr 1e-4, 500 warm-up steps, cosine decay),
+batch 64, 20,000 steps (about 50 passes over the data), seed 1000; 47 min per
+arm on this GPU, so the registered step reduction was not needed. The
+normalisation of the public checkpoint is kept unchanged. Each policy was then
+evaluated like P1 (500 episodes, seeds 1000 to 1499): untouched, 4:2:0 round
+trip, and HEVC 4:2:0 at QP 28, 34 and 40. QP 34 is in the coded training data.
+QP 28 and 40 are not, but each lies between two levels that are (22 and 34,
+34 and 46), so "unseen" here means interpolation, not extrapolation. A drop is
+against the same policy's untouched run, and the two policies are compared as
+independent samples.
+
+10 evaluation conditions, 5,000 episodes, none failed, 7.6 h
+(`results/t1_eval_clean.csv`, `results/t1_eval_coded.csv`, per episode in
+`results/t1_eval_*_episodes.csv`; analysis in `results/t1_analysis.json`).
+
+![T1: success of the public, clean-fine-tuned and coded-fine-tuned policies](../results/fig_t1_finetune.png)
+
+| Condition | Clean fine-tune: success, drop | Coded fine-tune: success, drop | Coded loses less by, points |
+|---|---|---|---|
+| Untouched | 61.0 % | 62.4 % | |
+| 4:2:0 round trip | 45.4 %, 15.6 (9.5 to 21.7) | 53.4 %, 9.0 (2.9 to 15.1) | 6.6 (-2.0 to 15.2) |
+| HEVC QP 28 (not in training) | 39.6 %, 21.4 (15.3 to 27.5) | 39.8 %, 22.6 (16.6 to 28.6) | -1.2 (-9.7 to 7.3) |
+| HEVC QP 34 (in training) | 25.4 %, 35.6 (29.9 to 41.3) | 35.2 %, 27.2 (21.2 to 33.2) | 8.4 (0.1 to 16.7) |
+| HEVC QP 40 (not in training) | 13.8 %, 47.2 (42.0 to 52.4) | 23.0 %, 39.4 (33.8 to 45.0) | 7.8 (0.1 to 15.5) |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| T1a | Mean drop over QP 28, 34, 40 at least 10 points smaller for the coded policy (falsified below 3) | 34.7 against 29.7; difference 5.0 (-1.8 to 11.8) | inconclusive |
+| T1b | At QP 28 and at QP 40, at least 5 points smaller (falsified if smaller at neither) | -1.2 (-9.7 to 7.3) and 7.8 (0.1 to 15.5) | inconclusive |
+| T1c | Coded policy's 4:2:0 drop below 3 points (falsified at 7 or more) | 9.0 (2.9 to 15.1) | falsified |
+| T1d | Coded policy's untouched success at most 5 points below the clean policy's (falsified at 10 or more) | -1.4 (-7.4 to 4.6) below | supported |
+
+
+What this shows, for this policy:
+
+- **Fine-tuning by itself changes little.** The clean fine-tune succeeds
+  61.0 % untouched, against 58.6 % (P1) and 61.4 % (P4) for the public
+  checkpoint, and its drops under HEVC (21.4, 35.6 and 47.2 points at QP 28,
+  34 and 40) are close to P1's (16.4, 31.8 and 45.6). So the comparison below
+  is between two policies that differ only in their training images.
+- **Coded training data helps at the harsher QPs, and only partly.** At QP 34
+  and 40 the coded policy loses about 8 points less (8.4 and 7.8, both
+  intervals just above zero): it keeps 56 % and 37 % of its untouched success,
+  against 42 % and 23 % for the clean policy. At QP 28 there is no gain at all
+  (-1.2 points). Averaged over the three QPs the gain is 5.0 points (-1.8 to
+  11.8), half of what T1a predicted. Most of the harm remains: at QP 40 the
+  coded policy still loses 39 points. For this policy, most of what HEVC
+  removes at these QPs is information the policy cannot learn to do without
+  from 206 coded demonstrations.
+- **Unseen QPs:** the gain at QP 40 (not in training) is as large as at QP 34
+  (in training), so it is not limited to the exact QP seen. The absence of a
+  gain at QP 28 is not explained by this run.
+- **Chroma:** the 4:2:0 round trip costs the coded policy 9.0 points, against
+  15.6 for the clean one (gain 6.6, -2.0 to 15.2) and 8.4 for the public
+  checkpoint in P1. The registered prediction (below 3 points) is falsified:
+  training on 4:2:0 frames does not remove the chroma sensitivity of finding 2.
+- **No cost on clean frames.** The coded policy succeeds 62.4 % untouched,
+  1.4 points above the clean policy (-7.4 to 4.6 as a cost). Training on coded
+  frames is free where it does not help.
+
+Known problems:
+
+- One training run per arm (one seed); the difference between two
+  fine-tunes includes training noise that is not measured here.
+- 20,000 steps from the public checkpoint, not training from scratch; a
+  policy trained on coded data from the start could do better or worse.
+- The coded data mixes five levels, each on about a fifth of the
+  demonstrations; which levels matter is not separated, and a larger share of
+  harsh levels could help more.
+- The untouched references of the two policies are measured separately (500
+  episodes each, about ±4 points).
+- The manifests record commits `c3ad495` (clean evaluation) and `65a119b`
+  (coded) with `dirty: True`, because they are written when each evaluation
+  ends. Between `a0eb00a` (the harness) and those commits only report code,
+  B1 configs and the README changed; the policy, runner and codec code did
+  not. The watcher wrote both training logs to one file
+  (`cache/t1_train_.log`, not committed), a bug in the watcher script.
