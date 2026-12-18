@@ -73,6 +73,13 @@ The same results in more detail, with links to each experiment's section of
 6. **Coding cost in the control loop is small.** Encoding took 0.2 to 0.4 ms
    and decoding 0.8 to 2.2 ms per frame, against about 150 ms for one PushT
    step of 8 environments and the policy.
+   Moved onto the GPU, with two CUDA colour kernels bit-exact with the NumPy
+   reference and PyNvVideoCodec at zero delay, the whole encode-decode round
+   trip of one frame takes 0.56 ms instead of 2.93 at 360 px, and 2.0 ms
+   instead of 43.8 at 1024 px with frames already on the GPU (R1). R1 also
+   found that FFmpeg's NVENC codes intra frames at 0.8 times a constant QP,
+   which the policy experiments therefore did for each episode's keyframe.
+   [R1](RESULTS.md#results-r1-a-coding-loop-that-stays-on-the-gpu)
 7. **For a fixed bit budget, keep the pixels and raise the QP.** At about
    20 kbit/s per camera, LIBERO at 360 px and HEVC QP 46 keeps its full
    success (86.8 %). Reducing the camera to 96 px and coding it at QP 34 spends
@@ -108,6 +115,7 @@ The same results in more detail, with links to each experiment's section of
 | A loader that must hand decoded frames over on the host | Pinned host and device buffers, allocated once (a small ring); better, keep frames on the GPU | N1 |
 | Decoded frames to model input | NVDEC's NV12 output and one fused kernel for colour, layout and normalisation | K1 |
 | Many videos to decode at once | One decode stream fills NVDEC; threads and processes do equally well; put the parallelism after decode | N2 |
+| Coding camera frames in a control loop | Keep the loop on the GPU (colour kernels, device-input NVENC, zero delay); set the keyframe QP explicitly, as FFmpeg's NVENC uses 0.8 times a constant QP | R1 |
 | Storage and transmission | AV1 where it can be decoded; no B-frames at constant QP | E1 (H2) |
 
 ## Kinetix, PushT and LIBERO compared
@@ -213,6 +221,7 @@ uv run cil report --experiment overview                          # front-page fi
 uv run cil run configs/experiments/b1_libero_object.yaml         # and b1_libero_goal, b1_libero_10; 1.3, 1.2 and 2.6 h
 scripts/trace_decode.sh && uv run python scripts/trace_report.py # N1 and K1, Nsight Systems traces, under a minute
 scripts/trace_streams.sh && uv run python scripts/streams_report.py # N2, 1 to 8 decode streams
+uv run python scripts/bench_stream.py > results/r1_stream.jsonl && uv run python scripts/r1_report.py  # R1
 ```
 
 A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4), 4.5 h (X3), 5.1 h (B1) or 9.2 h (T1: 1.6 h training, 7.6 h evaluation) on this machine.
@@ -253,8 +262,9 @@ In the order I would do them:
    why the PushT baseline is below its model card.
 5. **The GPU-only path (R1).** Encode from simulator tensors already on the
    GPU, without a copy through the host. Measure E0 with several decoders in
-   one process. Done for decode in N2 (one stream fills NVDEC); still to do
-   for encode.
+   one process. Done in R1 (the coding loop on the GPU, 5 to 21 times
+   faster) and N2 (one stream fills NVDEC). Still to do: run a policy sweep
+   through the GPU loop, and encode straight from Kinetix's JAX arrays.
 6. **Other hardware.** A data-centre GPU and Jetson/ARM (X1), with the NEON and
    CUDA colour-conversion kernels.
 7. **Metric clean-up.** Replace or drop Kinetix's contact-timing metric, which

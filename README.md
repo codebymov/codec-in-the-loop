@@ -36,7 +36,9 @@ them.*
    array steps takes six kernels; my fused CUDA kernel does it in one and makes
    decode-to-tensor 1.69 times faster, within 2 % of bare decoding. One
    stream already fills NVDEC, so more decode threads or processes add
-   nothing.
+   nothing. Moving the whole encode-decode loop of a camera onto the GPU, with
+   two more CUDA kernels, makes it 5 times faster at 360 px and 21 times at
+   1024 px.
 6. **Training on coded frames helps only a little.** Fine-tuning on coded
    demonstrations wins back about 8 points at harsh QPs and costs nothing on
    clean frames.
@@ -77,11 +79,11 @@ bit-exact with the CPU kernel.*
 | What does a real link do? | Delay, low-delay CBR, packet loss (P4) |
 | Can training on coded frames fix it? | PushT fine-tuned on clean and on coded demonstrations (T1) |
 | Does it hold on other tasks? | Three more LIBERO suites (B1) |
-| Where does decode time go, and can I fix it? | Throughput, random access, Nsight Systems traces, a fused CUDA kernel, 1 to 8 streams (E0, R2, N1, K1, N2) |
+| Where does coding time go, and can I fix it? | Throughput, random access, Nsight Systems traces, a fused CUDA kernel, 1 to 8 streams, the coding loop on the GPU (E0, R2, N1, K1, N2, R1) |
 
 41,340 policy episodes and about 89,000 coded clips, all on one RTX 5060 Ti.
 Every prediction was written down in [HYPOTHESES.md](HYPOTHESES.md) before its
-run, with the number that would prove it wrong; seven were wrong and are
+run, with the number that would prove it wrong; eight were wrong and are
 reported as such.
 
 ## Recommended settings
@@ -95,6 +97,7 @@ reported as such.
 | Loader that hands frames over on the host | Pinned buffers, allocated once; better, stay on the GPU |
 | Decoded frames to model input | Ask NVDEC for NV12 and convert, lay out and normalise in one kernel |
 | Many videos to decode | One stream fills NVDEC; parallelise the steps after decode instead |
+| Coding camera frames in a control loop | Keep the loop on the GPU; set the keyframe QP yourself (FFmpeg's NVENC uses 0.8 times the QP) |
 | Choosing a QP for a new policy | Measure closed-loop success; do not trust PSNR or VMAF |
 
 ## How it works
@@ -103,9 +106,10 @@ One command per experiment (`cil run <config>.yaml`). Frames are coded
 through NVENC and NVDEC via PyNvVideoCodec and FFmpeg; every measurement goes
 to a CSV with a manifest of GPU, driver and commit. Policies run through
 LeRobot's own evaluation with a codec between the simulator and the policy.
-Two colour kernels of my own: C++ AVX2 on the CPU (about 4,400 megapixels per
-second on one thread) and a fused CUDA kernel from NV12 to a normalised tensor,
-bit-exact with each other.
+Colour kernels of my own: C++ AVX2 on the CPU (about 4,400 megapixels per
+second on one thread), and three in CUDA: NV12 to a normalised tensor in one
+pass, and RGB to and from NV12 for a coding loop on the GPU. Each is tested
+bit-exact against the CPU reference.
 
 ```bash
 uv sync --extra sim --extra gpu

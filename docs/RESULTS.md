@@ -13,6 +13,7 @@ Contents:
 - [N1: an Nsight Systems trace of the decode paths](#results-n1-an-nsight-systems-trace-of-the-decode-paths-and-a-fix)
 - [K1: a fused CUDA kernel from NV12 to a model-ready tensor](#results-k1-a-fused-cuda-kernel-from-nv12-to-a-model-ready-tensor)
 - [N2: several decode streams, in one process or in many](#results-n2-several-decode-streams-in-one-process-or-in-many)
+- [R1: a coding loop that stays on the GPU](#results-r1-a-coding-loop-that-stays-on-the-gpu)
 - [E1 and E2 on the VBR grid](#results-v01-e1-and-e2-on-grid_v01)
 - [E1 and E2 on the constant-QP grid](#results-constant-qp-grid-e1-and-e2)
 - [R2: random-access decode for training](#results-r2-random-access-decode-for-training)
@@ -56,6 +57,10 @@ Contents:
   config. An identical clip scores about 98.98, not 100, on this content.
 - Software reference encoders are implemented (`cil.codec.ffmpeg.encode(...,
   hardware=False)`) but are not part of the v0.1 grid.
+- Encodes through FFmpeg (R2 and every policy experiment) code intra frames at
+  0.8 times the stated constant QP, FFmpeg's default `i_qfactor` for NVENC;
+  P-frames are at the stated QP. Encodes through PyNvVideoCodec (E1, E2) use
+  one QP for every frame. Found in R1.
 - E0 runs on `x86_dgpu` only; the ARM platforms and the NEON and CUDA kernels
   are recorded as not run. The Nsight Systems trace is N1.
 
@@ -385,6 +390,107 @@ Known problems:
 - HEVC at 1024 px only, NV12 output; with RGB output or K1's kernel the GPU
   work after decode is small (0.01 to 0.02 ms per frame) and would not change
   the picture.
+
+## Results (R1: a coding loop that stays on the GPU)
+
+Every policy experiment coded frames with `cil.policy.stream.FrameStream`:
+colour conversion in NumPy on the CPU, and host frames passed to NVENC and
+from NVDEC through PyAV. R1 moves the whole loop onto the GPU
+([`cil/policy/gpu_stream.py`](../cil/policy/gpu_stream.py)). Predictions R1a
+to R1c were registered before any run on real frames (`HYPOTHESES.md`,
+commit `671c119`).
+
+How the GPU loop works:
+
+- **Two more CUDA kernels**
+  ([`native/cuda/stream_colour.cu`](../native/cuda/stream_colour.cu)): RGB to
+  NV12 and NV12 to RGB with bilinear chroma. They do the NumPy reference's
+  float32 operations in the same order, with rounding intrinsics that stop
+  the compiler from fusing them, and are bit-exact with it on random frames
+  from 16 to 1024 px (`tests/test_cuda_kernels.py`).
+- **PyNvVideoCodec's encoder with device input, and its decoder.** Same
+  preset (P4), tuning (high quality), QP and GOP as the host loop.
+- **Zero delay.** PyNvVideoCodec's encoder keeps three frames in flight and
+  has no option to stop it; calling `EndEncode` after each frame returns its
+  packet at once, and the encoder carries on with P-frames. The decoder held
+  each frame until the next packet arrived; marking every packet as a whole
+  picture (`CUVID_PKT_ENDOFPICTURE`) makes it return the frame at once.
+- **A race, found and fixed.** NVENC reads its input on its own CUDA stream.
+  Without a synchronisation after the colour kernel, it sometimes encoded a
+  half-written frame: the bitstream differed from run to run and between
+  host and device input. The first benchmark run had this bug
+  (`results/r1_stream_unsynced.jsonl`, kept for the record); the results
+  below are from the fixed code, which gives identical bitstreams run after
+  run and from either side (a test checks this).
+
+Setup (`scripts/bench_stream.py`, `scripts/r1_report.py`): 400 frames of
+LIBERO's scene camera from B1 (after 38 for warm-up), resized to 160, 360 and
+1024 px, HEVC QP 34, 4:2:0, one frame at a time with zero delay, synchronised
+after each. Three paths: the host loop (`FrameStream`), the GPU loop with host
+frames in and out (a drop-in replacement for `FrameStream`), and the GPU loop
+with frames already on the GPU (what a GPU simulator such as Kinetix would
+use). Run with the GPU otherwise idle.
+
+![R1: time to encode and decode one frame on the host loop and the GPU loop](../results/fig_r1_stream.png)
+
+| Size | Path | ms per frame (median) | Against host | Bytes per frame | PSNR |
+|---|---|---|---|---|---|
+| 160 px | host loop (NumPy colour, FFmpeg NVENC) | 0.905 | | 108 | 32.53 dB |
+| 160 px | GPU loop, host frames in and out | 0.353 | 2.6 times faster | 108 | 30.66 dB |
+| 160 px | GPU loop, frames stay on the GPU | 0.318 | 2.8 times faster | 108 | 30.66 dB |
+| 360 px | host loop (NumPy colour, FFmpeg NVENC) | 2.927 | | 264 | 34.63 dB |
+| 360 px | GPU loop, host frames in and out | 0.560 | 5.2 times faster | 265 | 32.65 dB |
+| 360 px | GPU loop, frames stay on the GPU | 0.450 | 6.5 times faster | 265 | 32.65 dB |
+| 1024 px | host loop (NumPy colour, FFmpeg NVENC) | 43.800 | | 713 | 40.08 dB |
+| 1024 px | GPU loop, host frames in and out | 3.487 | 12.6 times faster | 714 | 38.10 dB |
+| 1024 px | GPU loop, frames stay on the GPU | 2.041 | 21.5 times faster | 714 | 38.10 dB |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| R1a | At 360 px the drop-in GPU loop takes at most a third of the host loop's time (falsified above two thirds) | 19 % | supported |
+| R1b | At 1024 px staying on the GPU is at least 1.5 times faster than the drop-in (falsified below 1.1) | 1.71 times | supported |
+| R1c | PSNR within 0.3 dB and bytes within 10 % of the host loop at every size (falsified above 1.0 dB or 25 %) | PSNR 160 px -1.88 dB, 360 px -1.98 dB, 1024 px -1.98 dB; bytes -0.0 %, +0.4 %, +0.1 % | falsified |
+
+
+What this shows:
+
+- **The GPU loop is 2.6 to 12.6 times faster as a drop-in, and up to 21.5
+  times when frames stay on the GPU.** At 360 px, LIBERO's camera size, one
+  frame takes 0.56 ms instead of 2.93 ms (R1a supported); for two cameras
+  over a 300-step episode that is about 1.4 s saved. At 1024 px the host loop
+  takes 43.8 ms a frame, mostly in NumPy's colour conversion, and the GPU
+  loop 3.5 ms.
+- **At large frames the copies matter** (R1b supported): at 1024 px, keeping
+  frames on the GPU saves 1.4 ms of the 3.5, 1.71 times faster. At 160 px
+  the difference is 10 %.
+- **R1c is falsified, and the cause is an FFmpeg default.** Bytes per frame
+  match to within 0.4 %, but the GPU loop's PSNR is 1.9 to 2.0 dB lower at
+  every size. FFmpeg's NVENC wrapper with `-rc constqp -qp N` codes intra
+  frames at `0.8 N` (its `i_qfactor` defaults to -0.8), so the host loop's
+  one keyframe was at QP 27, and every P-frame after it predicts from a
+  better picture. PyNvVideoCodec uses N for every frame. In an exploratory
+  run (not registered) of the host loop at 360 px with `i_qfactor=1`, its
+  keyframe shrank from 8,686 to 3,889 bytes and its PSNR fell to 32.65 dB,
+  exactly the GPU loop's.
+
+What this means for the earlier results: every policy experiment (P1 to P4,
+X3, T1, B1) and R2 encoded through FFmpeg, so each episode's or GOP's
+keyframe was coded at 0.8 times the stated QP and the P-frames at the stated
+QP. The comparisons within each experiment are unaffected, since all
+conditions share the rule, but "QP 34" there means P-frames at 34 after a
+keyframe at 27. E1 and E2 encoded through PyNvVideoCodec at one QP for every
+frame.
+
+Known problems:
+
+- The host loop is what the experiments ran, not the fastest possible CPU
+  loop: an optimised CPU colour conversion (SIMD, or FFmpeg's swscale) would
+  narrow the gap at large frames.
+- One stream at a time, synchronised after every frame, as a policy loop
+  needs; a batch of cameras could overlap encode and decode.
+- HEVC 4:2:0 at QP 34 only; the GPU loop does not implement 4:4:4, packet
+  loss or CBR, which `FrameStream` does.
+- The GPU loop was benchmarked, not yet used for a policy run.
 
 ## Results (v0.1: E1 and E2 on `grid_v01`)
 

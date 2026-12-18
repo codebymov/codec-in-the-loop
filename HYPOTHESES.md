@@ -592,9 +592,9 @@ the code the result was measured with.
 | N2a | falsified | 2026-12-18 | 648d3b9 | throughput 0.92 times one stream (held); one-stream utilisation read 37 to 41 % (below 50 %), a reading too short to trust; 95 to 100 % in an exploratory 7 s run |
 | N2b | supported | 2026-12-18 | 648d3b9 | threads 99 % and 100 % of processes at 4 and 8 streams |
 | N2c | inconclusive | 2026-12-18 | 648d3b9 | 8 processes 92 % of one stream; threads lose the same |
-| R1a | open | | | |
-| R1b | open | | | |
-| R1c | open | | | |
+| R1a | supported | 2026-12-18 | 671c119 | drop-in GPU loop 0.56 ms against 2.93 ms per frame at 360 px (19 %) |
+| R1b | supported | 2026-12-18 | 671c119 | frames on the GPU 1.71 times faster than the drop-in at 1024 px |
+| R1c | falsified | 2026-12-18 | 671c119 | bytes within 0.4 %, PSNR 1.9 to 2.0 dB lower: FFmpeg codes the keyframe at 0.8 x QP; with i_qfactor=1 the host loop matches (exploratory) |
 | S1a | open | | | |
 | S1b | open | | | |
 | S1c | open | | | |
