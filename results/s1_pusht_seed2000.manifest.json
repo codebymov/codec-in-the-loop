@@ -1,0 +1,93 @@
+{
+  "cil_version": "0.1.0.dev0",
+  "conditions": [
+    "none",
+    "hevc_qp34_yuv420p_pad160"
+  ],
+  "config": {
+    "path": "configs/experiments/s1_pusht_seed2000.yaml",
+    "sha256": "ea626b0500602ae38cb678fb4565ef9db1ee681093750083ea0847d5e4d81f0a"
+  },
+  "cpu": {
+    "logical_cpus": 20,
+    "machine": "x86_64",
+    "model": "12th Gen Intel(R) Core(TM) i7-12700KF",
+    "simd": [
+      "avx",
+      "avx2",
+      "fma",
+      "sse4_2"
+    ]
+  },
+  "created_utc": "2026-12-18T16:50:33+00:00",
+  "cuda_driver_api": "13.0",
+  "episodes_per_condition": 500,
+  "experiment": "s1_pusht_seed2000",
+  "failures": [],
+  "ffmpeg": {
+    "configuration": "configuration: --prefix=/ffbuild/prefix --pkg-config-flags=--static --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu- --arch=x86_64 --target-os=linux --enable-gpl --enable-version3 --disable-debug --enable-iconv --enable-zlib --enable-libxml2 --enable-libsoxr --enable-openssl --enable-libvmaf --enable-libxcb --enable-xlib --enable-fontconfig --enable-libharfbuzz --enable-libfreetype --enable-libfribidi --enable-lcms2 --enable-vulkan --enable-libshaderc --enable-libdav1d --enable-libvorbis --enable-librav1e --enable-librsvg --enable-libpulse --enable-gmp --enable-lzma --enable-liblcevc-dec --enable-opencl --enable-amf --enable-libaom --enable-avisynth --enable-chromaprint --enable-libdavs2 --enable-libdvdread --enable-libdvdnav --disable-libfdk-aac --enable-ffnvcodec --enable-cuda-llvm --enable-frei0r --enable-libgme --enable-libkvazaar --enable-libaribb24 --enable-libaribcaption --enable-libass --enable-libbluray --enable-libjxl --enable-libmp3lame --enable-libopus --enable-libplacebo --enable-librist --enable-libssh --enable-libtheora --enable-libvpx --enable-libwebp --enable-libzmq --enable-lv2 --enable-libvpl --enable-openal --enable-liboapv --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenh264 --enable-libopenjpeg --enable-libopenmpt --enable-librubberband --disable-schannel --enable-sdl2 --enable-libsnappy --enable-libsrt --enable-libsvtav1 --enable-libtwolame --enable-libuavs3d --enable-libdrm --enable-vaapi --enable-vapoursynth --enable-libvidstab --enable-libvvenc --disable-whisper --enable-libx264 --enable-libx265 --enable-libxavs2 --enable-libxvid --enable-libzimg --disable-libzvbi --extra-cflags=-DLIBTWOLAME_STATIC --extra-cxxflags= --extra-libs='-lgomp -ldl' --extra-ldflags=-pthread --extra-ldexeflags= --cc=x86_64-ffbuild-linux-gnu-gcc --cxx=x86_64-ffbuild-linux-gnu-g++ --ar=x86_64-ffbuild-linux-gnu-gcc-ar --ranlib=x86_64-ffbuild-linux-gnu-gcc-ranlib --nm=x86_64-ffbuild-linux-gnu-gcc-nm --extra-version=20261207",
+    "libraries": [
+      "libavutil      60. 26.104 / 60. 26.104",
+      "libavcodec     62. 28.104 / 62. 28.104",
+      "libavformat    62. 12.104 / 62. 12.104",
+      "libavdevice    62.  3.104 / 62.  3.104",
+      "libavfilter    11. 14.104 / 11. 14.104",
+      "libswscale      9.  5.104 /  9.  5.104",
+      "libswresample   6.  3.104 /  6.  3.104"
+    ],
+    "path": "/home/alimov/codec-in-the-loop/cache/tools/ffmpeg/bin/ffmpeg",
+    "sha256": "ba8d243832f976356ff70bd58c4baa42aaed51cb3e47ce260fc89bd38a857085",
+    "version": "ffmpeg version n8.1.4-4-g49be4137df-20261207 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "git": {
+    "branch": "v0.1",
+    "commit": "3b3e8fa4904883f995c6124f9b7a16bb8a9a580a",
+    "dirty": true
+  },
+  "gpu": [
+    {
+      "driver_version": "580.196.07",
+      "memory.total": "16311 MiB",
+      "name": "NVIDIA GeForce RTX 5060 Ti",
+      "uuid": "GPU-974a8fed-7b95-bb55-3080-95c3eec7fd3e",
+      "vbios_version": "98.06.1F.00.CF"
+    }
+  ],
+  "hardware_backend": "pynvvideocodec",
+  "kernel": "6.8.0-155-generic",
+  "notes": [
+    "every condition replays the same episode seeds; rollouts still differ between conditions because the policy samples its actions",
+    "bpp_source counts the bits of all frames up to the end of each episode over the source pixels; bpp_coded counts them over the padded picture NVENC was given",
+    "psnr_rgb is pooled over all frames: source frame against the frame the policy received",
+    "encode and decode times are per frame inside a loop that also runs the simulator and the policy; they are not a throughput measurement",
+    "the batch is completed with extra episodes when the episode count is not a multiple of the batch size; only the first `episodes` seeds are reported"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "packages": {
+    "PyNvVideoCodec": "2.2.4",
+    "cupy-cuda12x": "14.2.0",
+    "jax": "0.9.0",
+    "jax2d": "1.0.1",
+    "jaxlib": "0.9.0",
+    "kinetix-env": "3.0.2",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "pyyaml": "6.0.4",
+    "scipy": "1.18.1"
+  },
+  "python": "3.12.3",
+  "rows": 2,
+  "schema": 1,
+  "tiny": false,
+  "workload_packages": {
+    "av": "15.1.0",
+    "gym-pusht": "0.1.8",
+    "gymnasium": "1.4.0",
+    "lerobot": "0.7.1",
+    "mujoco": "3.3.7",
+    "numpy": "2.5.5",
+    "python": "3.12.3",
+    "robosuite": "1.4.0",
+    "torch": "2.15.0"
+  }
+}
