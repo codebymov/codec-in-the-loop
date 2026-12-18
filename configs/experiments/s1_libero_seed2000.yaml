@@ -1,0 +1,49 @@
+# S1: the headline LIBERO settings again, with episode seeds from 2000 (HYPOTHESES.md, S1).
+# Same policy, suite, harness and settings as P2 and P3 (libero_spatial, 500
+# episodes per condition); only the seeds differ.
+id: s1_libero_seed2000
+runner: policy
+hypotheses: [S1a, S1b, S1d]
+
+workload:
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  env: {MUJOCO_GL: egl}
+  lerobot_args:
+    - --policy.path=lerobot/smolvla_libero
+    - --env.type=libero
+    - --env.task=libero_spatial
+    - --policy.device=cuda
+    - '--rename_map={"observation.images.image":"observation.images.camera1","observation.images.image2":"observation.images.camera2"}'
+  seed: 2000
+  episodes: 50                 # per task: 500 per condition, as P2 and P3
+  batch_size: 4
+  source_px: 360
+  fps: 20
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp
+  chroma: yuv420p
+  keyframes: episode_start
+  embed: {mode: none, value: null}
+  decoder: nvdec
+
+controls:
+  - none                       # reference for QP 46 at 360 px
+  - {kind: none, resize: 96}   # reference for QP 34 at 96 px
+
+conditions:
+  - {codec: hevc, qp: 46}                                          # harshest of P2: harmless on libero_spatial
+  - {codec: hevc, qp: 34, resize: 96, embed: pad, embed_value: 160} # P3: -19 points on libero_spatial
+# 4 conditions of 500 episodes
+
+measure:
+  metrics: [success_rate, bpp_source, psnr_rgb]
+
+output:
+  runs: cache/s1/libero_seed2000/
+  csv: results/s1_libero_seed2000.csv
+  episodes_csv: results/s1_libero_seed2000_episodes.csv
+  manifest: results/s1_libero_seed2000.manifest.json

@@ -52,3 +52,31 @@ def test_normalised_matches_reference(layout, tol):
 def test_rejects_odd_size():
     with pytest.raises(ValueError):
         cuda_kernels.nv12_to_tensor(cp.zeros((15, 9), cp.uint8))
+
+
+@pytest.mark.parametrize("size", [(16, 16), (96, 160), (360, 360), (1024, 1024)])
+def test_rgb_to_nv12_bit_exact_with_reference(size):
+    from cil.metrics import colour
+
+    rgb = np.random.default_rng(3).integers(0, 256, (*size, 3), dtype=np.uint8)
+    nv12 = cuda_kernels.rgb_to_nv12(cp.asarray(rgb)).get()
+    y, u, v = colour.rgb_to_planes(rgb, "yuv420p")
+    h = size[0]
+    np.testing.assert_array_equal(nv12[:h], y)
+    np.testing.assert_array_equal(nv12[h:, 0::2], u)
+    np.testing.assert_array_equal(nv12[h:, 1::2], v)
+
+
+@pytest.mark.parametrize("size", [(16, 16), (96, 160), (360, 360), (1024, 1024)])
+def test_nv12_to_rgb_bilinear_bit_exact_with_reference(size):
+    from cil.metrics import colour
+
+    h, w = size
+    rng = np.random.default_rng(4)
+    y = rng.integers(0, 256, (h, w), dtype=np.uint8)
+    u = rng.integers(0, 256, (h // 2, w // 2), dtype=np.uint8)
+    v = rng.integers(0, 256, (h // 2, w // 2), dtype=np.uint8)
+    uv = np.empty((h // 2, w), np.uint8)
+    uv[:, 0::2], uv[:, 1::2] = u, v
+    got = cuda_kernels.nv12_to_rgb_bilinear(cp.asarray(np.vstack([y, uv]))).get()
+    np.testing.assert_array_equal(got, colour.planes_to_rgb(y, u, v, "yuv420p", "bilinear"))

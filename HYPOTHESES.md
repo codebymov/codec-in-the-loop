@@ -477,6 +477,75 @@ second as threads and 4,400 as processes; it is not a result.
   frames per second.
 - **Falsified if:** they reach 100 % or more.
 
+## R1: a coding loop that stays on the GPU (registered 2026-12-18)
+
+Every policy experiment coded frames with `cil.policy.stream.FrameStream`:
+colour conversion in NumPy on the CPU, and host frames passed to NVENC and
+from NVDEC through PyAV. R1 moves the whole loop onto the GPU
+(`cil/policy/gpu_stream.py`): two new CUDA kernels for RGB to NV12 and NV12 to
+RGB (`native/cuda/stream_colour.cu`, bit-exact with the NumPy reference),
+PyNvVideoCodec's encoder with device input and its decoder, one packet per
+frame and zero delay. `scripts/bench_stream.py` codes the same 400 frames
+(LIBERO's scene camera from B1, resized; 38 more for warm-up) at HEVC QP 34,
+4:2:0, P4, at 160, 360 and 1024 px, three ways: `host` (FrameStream),
+`gpu_from_host` (the GPU loop with an upload before and a download after, a
+drop-in replacement) and `gpu_resident` (frames already on the GPU, as from
+Kinetix). Registered before any run on real frames. Disclosed: while getting
+zero delay to work, a probe on synthetic 360 px frames printed the GPU
+encoder's call times (0.3 to 0.6 ms); the host path was not timed.
+
+### R1a: the GPU loop is much faster as a drop-in
+
+- **Prediction:** at 360 px, `gpu_from_host` takes at most a third of the
+  median time per frame of `host`.
+- **Falsified if:** it takes more than two thirds.
+
+### R1b: at large frames, staying on the GPU matters
+
+- **Prediction:** at 1024 px, `gpu_resident` is at least 1.5 times as fast
+  per frame as `gpu_from_host`.
+- **Falsified if:** less than 1.1 times.
+
+### R1c: and it codes the same
+
+- **Prediction:** at every size, the GPU loop's PSNR is within 0.3 dB of the
+  host loop's and its bytes per frame within 10 %.
+- **Falsified if:** any size differs by more than 1.0 dB or 25 %.
+
+## S1: the headline results with new episode seeds (registered 2026-12-18)
+
+Every policy condition so far ran once, on episode seeds from 1000. S1 runs
+the four headline LIBERO settings (`libero_spatial`: untouched and HEVC QP 46
+at 360 px, untouched and HEVC QP 34 at 96 px) and the PushT headline
+(untouched and HEVC QP 34) twice more, with seeds from 2000 and from 3000;
+500 episodes per condition, everything else as P1 to P3
+(`configs/experiments/s1_*.yaml`). The originals are P2 and P3 (LIBERO: 85.0,
+86.8, 86.6 and 67.6 %) and P1 (PushT: 58.6 and 26.8 %).
+
+### S1a: QP 46 at 360 px stays harmless
+
+- **Prediction:** in each new seed set, LIBERO HEVC QP 46 at 360 px costs less
+  than 5 points against untouched 360 px.
+- **Falsified if:** it costs 10 or more in either.
+
+### S1b: QP 34 at 96 px stays harmful
+
+- **Prediction:** in each new seed set, LIBERO HEVC QP 34 at 96 px costs at
+  least 10 points against untouched 96 px.
+- **Falsified if:** it costs less than 5 in either.
+
+### S1c: PushT at QP 34 stays broken
+
+- **Prediction:** in each new seed set, PushT HEVC QP 34 costs at least 20
+  points against untouched.
+- **Falsified if:** it costs less than 10 in either.
+
+### S1d: seeds move success by no more than sampling noise
+
+- **Prediction:** for every condition, success across the three seed sets
+  (original and two new) spans at most 8 points.
+- **Falsified if:** any condition spans more than 15.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -523,4 +592,11 @@ the code the result was measured with.
 | N2a | falsified | 2026-12-18 | 648d3b9 | throughput 0.92 times one stream (held); one-stream utilisation read 37 to 41 % (below 50 %), a reading too short to trust; 95 to 100 % in an exploratory 7 s run |
 | N2b | supported | 2026-12-18 | 648d3b9 | threads 99 % and 100 % of processes at 4 and 8 streams |
 | N2c | inconclusive | 2026-12-18 | 648d3b9 | 8 processes 92 % of one stream; threads lose the same |
+| R1a | open | | | |
+| R1b | open | | | |
+| R1c | open | | | |
+| S1a | open | | | |
+| S1b | open | | | |
+| S1c | open | | | |
+| S1d | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | 310f8c8 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

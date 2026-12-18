@@ -73,3 +73,47 @@ def prep_reference(rgb_hwc, mean=IMAGENET_MEAN, std=IMAGENET_STD, dtype=None):
     s = cp.asarray(std, dtype).reshape(3, 1, 1)
     x = cp.ascontiguousarray(rgb_hwc.transpose(2, 0, 1)).astype(dtype) / 255
     return (x - m) / s
+
+
+STREAM_SOURCE = SOURCE.with_name("stream_colour.cu")
+
+
+@cache
+def _stream_module():
+    import cupy as cp
+
+    return cp.RawModule(code=STREAM_SOURCE.read_text(), options=("--std=c++17",))
+
+
+def rgb_to_nv12(rgb, out=None, stream=None):
+    """Packed RGB uint8 [H, W, 3] on the GPU -> NV12 [1.5 H, W]; bit-exact with
+    cil.metrics.colour.rgb_to_planes(..., "yuv420p")."""
+    import cupy as cp
+
+    height, width, _ = rgb.shape
+    if width % 2 or height % 2 or rgb.dtype != cp.uint8:
+        raise ValueError("rgb must be uint8 with even width and height")
+    rgb = cp.ascontiguousarray(rgb)
+    out = cp.empty((height * 3 // 2, width), cp.uint8) if out is None else out
+    grid = ((width // 2 + BLOCK[0] - 1) // BLOCK[0], (height // 2 + BLOCK[1] - 1) // BLOCK[1])
+    _stream_module().get_function("rgb_to_nv12")(
+        grid, BLOCK, (rgb, out, cp.int32(width), cp.int32(height), cp.int32(out.strides[0])),
+        stream=stream)
+    return out
+
+
+def nv12_to_rgb_bilinear(nv12, out=None, stream=None):
+    """NV12 [1.5 H, W] on the GPU -> packed RGB uint8; bit-exact with
+    cil.metrics.colour.planes_to_rgb(..., "yuv420p", "bilinear")."""
+    import cupy as cp
+
+    rows, width = nv12.shape
+    height = rows * 2 // 3
+    if nv12.dtype != cp.uint8 or nv12.strides[1] != 1 or rows != height * 3 // 2:
+        raise ValueError(f"not an NV12 frame: {nv12.shape}")
+    out = cp.empty((height, width, 3), cp.uint8) if out is None else out
+    grid = ((width + BLOCK[0] - 1) // BLOCK[0], (height + BLOCK[1] - 1) // BLOCK[1])
+    _stream_module().get_function("nv12_to_rgb_bilinear")(
+        grid, BLOCK, (nv12, out, cp.int32(width), cp.int32(height), cp.int32(nv12.strides[0])),
+        stream=stream)
+    return out

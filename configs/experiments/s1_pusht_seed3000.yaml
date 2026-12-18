@@ -1,0 +1,49 @@
+# S1: PushT's headline setting again, with episode seeds from 3000 (HYPOTHESES.md, S1).
+# Same policy, harness and settings as P1; only the seeds differ.
+id: s1_pusht_seed3000
+runner: policy
+hypotheses: [S1c, S1d]
+
+workload:
+  # LeRobot runs in an environment of its own (envs/lerobot/requirements.in);
+  # the evaluation is LeRobot's stock lerobot-eval with the frames replaced.
+  python: cache/envs/lerobot/bin/python
+  hf_home: cache/hf
+  lerobot_args:
+    - --policy.path=lerobot/diffusion_pusht
+    - --env.type=pusht
+    - --policy.device=cuda
+  seed: 3000                   # episode i starts from seed 3000 + i in every condition
+  episodes: 500
+  # One NVENC session per camera and environment, and this GPU allows 8 at once.
+  batch_size: 8
+  source_px: 96
+  fps: 10
+
+codec:
+  preset: p4
+  tune: hq
+  rate_control: constqp        # the same QP for the keyframe and every P-frame
+  chroma: yuv420p
+  keyframes: episode_start     # one keyframe at reset, then P-frames; no B-frames, no delay
+  # NVENC rejects 96 px (minimum 160 px for H.264, 144 px for HEVC and AV1 here).
+  # The frame sits top-left in a 160 px picture padded by edge replication, and
+  # the decoded picture is cropped. Rates are counted per source pixel.
+  embed: {mode: pad, value: 160}
+  decoder: nvdec               # bit-identical to software decode on the frames checked
+
+controls:
+  - none                       # frames untouched: the reference
+
+conditions:
+  - {codec: hevc, qp: 34}      # P1: 58.6 % to 26.8 %
+# 2 conditions of 500 episodes
+
+measure:
+  metrics: [success_rate, avg_max_reward, bpp_source, psnr_rgb]
+
+output:
+  runs: cache/s1/pusht_seed3000/
+  csv: results/s1_pusht_seed3000.csv
+  episodes_csv: results/s1_pusht_seed3000_episodes.csv
+  manifest: results/s1_pusht_seed3000.manifest.json
