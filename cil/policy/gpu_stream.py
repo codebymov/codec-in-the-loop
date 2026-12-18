@@ -77,6 +77,9 @@ class GpuFrameStream:
         src = cp.asarray(rgb) if on_host else rgb
         t0 = time.perf_counter()
         cuda_kernels.rgb_to_nv12(src, out=self._nv12)
+        # NVENC reads the input on its own stream: without this it can encode a
+        # half-written frame (R1 found this as run-to-run differences in the bitstream)
+        cp.cuda.get_current_stream().synchronize()
         try:
             packets = self._enc.Encode(self._frame) + self._enc.EndEncode()
         except Exception as exc:

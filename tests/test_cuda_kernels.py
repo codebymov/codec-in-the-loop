@@ -80,3 +80,28 @@ def test_nv12_to_rgb_bilinear_bit_exact_with_reference(size):
     uv[:, 0::2], uv[:, 1::2] = u, v
     got = cuda_kernels.nv12_to_rgb_bilinear(cp.asarray(np.vstack([y, uv]))).get()
     np.testing.assert_array_equal(got, colour.planes_to_rgb(y, u, v, "yuv420p", "bilinear"))
+
+
+def test_gpu_stream_is_deterministic_and_side_independent():
+    """The same frames give the same bitstream whether they start on the host or the
+    GPU, run after run (an unsynchronised encoder input once broke this)."""
+    from cil.codec.spec import EncodeSpec
+    from cil.policy.gpu_stream import GpuFrameStream
+
+    rng = np.random.default_rng(5)
+    base = rng.integers(0, 256, (160, 160, 3), dtype=np.uint8)
+    clip = [np.roll(base, 3 * i, axis=1) for i in range(12)]
+    spec = EncodeSpec(codec="hevc", width=160, height=160, fps=20, bpp=None,
+                      rate_control="constqp", qp=34, gop_length=100_000)
+
+    def sizes(device):
+        s, out = GpuFrameStream(spec), []
+        for f in clip:
+            n = s.n_bytes
+            s.push(cp.asarray(f) if device else f)
+            out.append(s.n_bytes - n)
+        s.close()
+        return out
+
+    first = sizes(False)
+    assert first == sizes(True) == sizes(False)

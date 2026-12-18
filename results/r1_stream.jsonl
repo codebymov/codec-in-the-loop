@@ -1,0 +1,9 @@
+{"path": "host", "size": 160, "qp": 34, "frames": 400, "ms_median": 0.9048680076375604, "ms_mean": 0.9186758240684867, "bytes_per_frame": 107.895, "psnr_db": 32.53385507077818}
+{"path": "gpu_from_host", "size": 160, "qp": 34, "frames": 400, "ms_median": 0.3526994842104614, "ms_mean": 0.3649780094565358, "bytes_per_frame": 107.8775, "psnr_db": 30.655585557968895}
+{"path": "gpu_resident", "size": 160, "qp": 34, "frames": 400, "ms_median": 0.3184469824191183, "ms_mean": 0.33632384045631625, "bytes_per_frame": 107.8775, "psnr_db": 30.655585557968895}
+{"path": "host", "size": 360, "qp": 34, "frames": 400, "ms_median": 2.9269435326568782, "ms_mean": 3.03856469472521, "bytes_per_frame": 264.2675, "psnr_db": 34.62686264908441}
+{"path": "gpu_from_host", "size": 360, "qp": 34, "frames": 400, "ms_median": 0.5597669805865735, "ms_mean": 0.5879134067799896, "bytes_per_frame": 265.3825, "psnr_db": 32.64699968721208}
+{"path": "gpu_resident", "size": 360, "qp": 34, "frames": 400, "ms_median": 0.4495395114645362, "ms_mean": 0.4808311704255175, "bytes_per_frame": 265.3825, "psnr_db": 32.64699968721208}
+{"path": "host", "size": 1024, "qp": 34, "frames": 400, "ms_median": 43.80004899576306, "ms_mean": 44.40996223682305, "bytes_per_frame": 712.9775, "psnr_db": 40.07607070660759}
+{"path": "gpu_from_host", "size": 1024, "qp": 34, "frames": 400, "ms_median": 3.486858040560037, "ms_mean": 3.3814008241461124, "bytes_per_frame": 713.8875, "psnr_db": 38.097743804515446}
+{"path": "gpu_resident", "size": 1024, "qp": 34, "frames": 400, "ms_median": 2.040922496234998, "ms_mean": 2.0528549602022395, "bytes_per_frame": 713.8875, "psnr_db": 38.097743804515446}
