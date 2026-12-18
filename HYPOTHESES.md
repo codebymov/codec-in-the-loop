@@ -414,6 +414,69 @@ pageable one. It is not reported as a result.
   the zero-copy path's frames per second.
 - **Falsified if:** it reaches less than 40 %.
 
+## K1: a fused CUDA kernel from NV12 to a model-ready tensor (registered 2026-12-18)
+
+A training loader that reads video usually takes NVDEC's RGB output and then
+transposes it to CHW, casts it to float, divides by 255 and normalises it, one
+CuPy or PyTorch operation at a time. K1 replaces all of that, and NVDEC's own
+colour conversion, with one CUDA kernel that reads the decoder's NV12 surface
+and writes the normalised float32 CHW tensor (`native/cuda/nv12_to_tensor.cu`,
+compiled with NVRTC; `cil/cuda_kernels.py`). Its 8-bit output is tested
+bit-exact against the CPU scalar and AVX2 kernels (`tests/test_cuda_kernels.py`).
+Measured with N1's harness: one HEVC stream, one process, 320 frames of which
+the first 64 are dropped, at 256 and 1024 px, paths `nvdec_rgb_prep` (NVDEC
+RGB, then the CuPy steps) and `nvdec_nv12_fused`. Registered before any timing
+run; the only runs so far were 40-frame checks that the paths execute, whose
+times were not looked at.
+
+### K1a: one kernel does the GPU work of several
+
+- **Prediction:** at 1024 px, the fused kernel's GPU time per frame is at most
+  a third of the GPU kernel time per frame of the reference path (NVDEC's
+  colour conversion plus the CuPy steps), from CUDA's own kernel records.
+- **Falsified if:** it is more than two thirds.
+
+### K1b: and that shows end to end
+
+- **Prediction:** at 1024 px, decode to a normalised float32 tensor runs at
+  least 1.25 times as many frames per second with the fused kernel as with the
+  reference path.
+- **Falsified if:** less than 1.05 times.
+
+## N2: several decode streams, in one process or in many (registered 2026-12-18)
+
+E0 decoded several streams with one process, and so one CUDA context, per
+stream, and saw the summed throughput at 1024 px stay near that of one stream
+(N1's single stream is faster than E0's four together). N2 asks why, and
+whether one process with a thread per stream does better
+(`scripts/trace_streams.{py,sh}`): HEVC at 1024 px, NVDEC to NV12 in device
+memory (no colour conversion), 1, 2, 4 and 8 streams, as threads in one
+process and as separate processes, 6,000 frames per stream after 64 warm-up
+frames, three repeats each; `nvidia-smi` samples the decoder's utilisation
+every 100 ms. Not blind: the E0 and N1 numbers above were known. Disclosed: a
+smoke test with 2 streams and 200 frames each gave about 4,100 frames per
+second as threads and 4,400 as processes; it is not a result.
+
+### N2a: one stream already fills the decoder
+
+- **Prediction:** the aggregate frames per second with 2, 4 or 8 streams, in
+  the better mode, are at most 1.3 times those of one stream, and one stream
+  keeps the decoder at least 80 % busy.
+- **Falsified if:** any count reaches 1.6 times one stream, or one stream
+  keeps the decoder less than 50 % busy.
+
+### N2b: threads in one process keep up with separate processes
+
+- **Prediction:** at 4 and 8 streams, threads in one process reach at least
+  95 % of the aggregate frames per second of separate processes.
+- **Falsified if:** they reach less than 80 % at either count.
+
+### N2c: many contexts cost throughput
+
+- **Prediction:** 8 separate processes reach at most 90 % of one stream's
+  frames per second.
+- **Falsified if:** they reach 100 % or more.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -455,4 +518,9 @@ the code the result was measured with.
 | N1a | supported | 2026-12-18 | ae6fb2a | copies 89 % of the pageable round trip at 1024 px |
 | N1b | supported | 2026-12-18 | ae6fb2a | pinned buffers cut the copy time by 72 % |
 | N1c | supported | 2026-12-18 | ae6fb2a | pinned round trip 62 % of zero-copy frames per second |
+| K1a | open | | | |
+| K1b | open | | | |
+| N2a | open | | | |
+| N2b | open | | | |
+| N2c | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | 310f8c8 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

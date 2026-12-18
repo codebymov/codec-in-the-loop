@@ -7,6 +7,8 @@ Same three paths as E0 (cil/runner/e0.py), one stream, one process:
   nvdec_roundtrip_pinned  the same round trip into preallocated pinned host and device
                     buffers (the usual fix for a host-side loader)
   sw_to_gpu         FFmpeg software decode -> NV12 on the host -> AVX2 NV12->RGB -> device
+  nvdec_rgb_prep    NVDEC -> RGB -> CHW float32, /255, normalised in CuPy (a loader's usual prep)
+  nvdec_nv12_fused  NVDEC -> NV12 -> one CUDA kernel to normalised CHW float32 (K1)
 
 Run under nsys (scripts/trace_decode.sh); each frame gets NVTX ranges named after its
 stage, and a "frame" range around all of them, so the trace can be cut per stage.
@@ -23,7 +25,8 @@ import numpy as np
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    backends = ["nvdec_zero_copy", "nvdec_roundtrip", "nvdec_roundtrip_pinned", "sw_to_gpu"]
+    backends = ["nvdec_zero_copy", "nvdec_roundtrip", "nvdec_roundtrip_pinned", "sw_to_gpu",
+                "nvdec_rgb_prep", "nvdec_nv12_fused"]
     ap.add_argument("backend", choices=backends)
     ap.add_argument("path")
     ap.add_argument("--codec", default="hevc")
@@ -49,13 +52,21 @@ def main() -> int:
     if args.backend.startswith("nvdec"):
         import PyNvVideoCodec as nvc
 
+        from cil import cuda_kernels
+
+        fused = args.backend == "nvdec_nv12_fused"
+        colour = nvc.OutputColorType.NATIVE if fused else nvc.OutputColorType.RGB
         demuxer = nvc.CreateDemuxer(filename=args.path)
         decoder = nvc.CreateDecoder(
             gpuid=0,
             codec=demuxer.GetNvCodecId(),
             usedevicememory=True,
-            outputColorType=nvc.OutputColorType.RGB,
+            outputColorType=colour,
         )
+        if fused:  # compile once, outside the timed frames
+            cuda_kernels.nv12_to_tensor(cp.zeros((48, 32), cp.uint8))
+        else:
+            cuda_kernels.prep_reference(cp.zeros((32, 32, 3), cp.uint8))
         pinned = staged = None
         for packet in demuxer:
             mark("decode")
@@ -68,7 +79,17 @@ def main() -> int:
                 tensor = cp.from_dlpack(frame)
                 sync()
                 done()
-                if args.backend == "nvdec_roundtrip":
+                if args.backend == "nvdec_rgb_prep":
+                    mark("prep")
+                    tensor = cuda_kernels.prep_reference(tensor)
+                    sync()
+                    done()
+                elif fused:
+                    mark("prep")
+                    tensor = cuda_kernels.nv12_to_tensor(tensor, "chw_f32")
+                    sync()
+                    done()
+                elif args.backend == "nvdec_roundtrip":
                     mark("copy_d2h")
                     host = cp.asnumpy(tensor)
                     done()

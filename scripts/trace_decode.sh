@@ -11,7 +11,7 @@ OUT=cache/trace
 mkdir -p "$OUT"
 FRAMES=${FRAMES:-320}
 for size in 256 1024; do
-  for backend in nvdec_zero_copy nvdec_roundtrip nvdec_roundtrip_pinned sw_to_gpu; do
+  for backend in ${BACKENDS:-nvdec_zero_copy nvdec_roundtrip nvdec_roundtrip_pinned sw_to_gpu nvdec_rgb_prep nvdec_nv12_fused}; do
     name=hevc_${size}_${backend}
     "$NSYS" profile -o "$OUT/$name" --force-overwrite true \
       --trace=cuda,nvtx,osrt,nvvideo --sample=none --cpuctxsw=none --resolve-symbols=false \
