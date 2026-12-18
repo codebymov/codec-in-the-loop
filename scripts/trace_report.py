@@ -12,6 +12,7 @@ frames, and writes results/e0_trace.csv and results/fig_e0_trace.png:
 from __future__ import annotations
 
 import csv
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -77,7 +78,6 @@ def stage_times(path: Path) -> dict:
         "gpu_h2d_ms": total("CUPTI_ACTIVITY_KIND_MEMCPY", "and copyKind = ?", (1,)),
         "gpu_d2h_ms": total("CUPTI_ACTIVITY_KIND_MEMCPY", "and copyKind = ?", (2,)),
         "gpu_kernel_ms": total("CUPTI_ACTIVITY_KIND_KERNEL"),
-        "cuvid_api_ms": total("NVVIDEO_DECODER_API"),
     }
     out.update(gpu)
     return out
@@ -119,6 +119,72 @@ def timeline(path: Path, ax, frames: int = 4) -> None:
     ax.set_ylim(-0.6, 1.6)
 
 
+def verdict(holds: bool, falsified: bool) -> str:
+    return "falsified" if falsified else ("supported" if holds else "inconclusive")
+
+
+def analysis(rows: list[dict]) -> dict:
+    """N1a to N1c (HYPOTHESES.md) at the largest size."""
+    big = max(r["size"] for r in rows)
+    sel = {r["backend"]: r for r in rows if r["size"] == big and r["codec"] == "hevc"}
+    need = ("nvdec_zero_copy", "nvdec_roundtrip", "nvdec_roundtrip_pinned")
+    if not all(b in sel for b in need):
+        return {"size": big, "verdicts": {k: "incomplete" for k in ("N1a", "N1b", "N1c")}}
+    zc, rt, pin = (sel[b] for b in need)
+    copies = rt["copy_d2h"] + rt["copy_h2d"]
+    pin_copies = pin["copy_d2h"] + pin["copy_h2d"]
+    share = copies / rt["wall_ms"]
+    cut = 1 - pin_copies / copies
+    ratio = zc["wall_ms"] / pin["wall_ms"]  # frames per second, pinned over zero copy
+    return {
+        "size": big,
+        "copy_share_roundtrip": share,
+        "copy_cut_pinned": cut,
+        "pinned_over_zero_copy_fps": ratio,
+        "verdicts": {
+            "N1a": verdict(share >= 0.5, share < 0.3),
+            "N1b": verdict(cut >= 0.5, cut < 0.2),
+            "N1c": verdict(ratio >= 0.6, ratio < 0.4),
+        },
+    }
+
+
+def markdown(rows: list[dict], result: dict) -> str:
+    lines = [
+        "| Size | Path | ms per frame | Frames per second | Decode | Copy D2H | Copy H2D "
+        "| CPU colour conversion | Other | GPU time in copies |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in sorted(rows, key=lambda r: (r["size"], BACKENDS.index(r["backend"]))):
+        dec = r["decode"] + r["read_decoded"] + r["to_tensor"]
+        lines.append(
+            f"| {r['size']} px | {NAMES[r['backend']]} | {r['wall_ms']:.3f} "
+            f"| {1000 / r['wall_ms']:,.0f} | {dec:.3f} | {r['copy_d2h']:.3f} "
+            f"| {r['copy_h2d']:.3f} | {r['nv12_to_rgb']:.3f} | {r['other']:.3f} "
+            f"| {r['gpu_h2d_ms'] + r['gpu_d2h_ms']:.3f} |"
+        )
+    v = result["verdicts"]
+    if "copy_share_roundtrip" in result:
+        a = f"{100 * result['copy_share_roundtrip']:.0f} %"
+        b = f"{100 * result['copy_cut_pinned']:.0f} % less"
+        c = f"{100 * result['pinned_over_zero_copy_fps']:.0f} %"
+    else:
+        a = b = c = "n/a"
+    size = result["size"]
+    lines += [
+        "",
+        "| | Prediction | Measured | Status |",
+        "|---|---|---|---|",
+        f"| N1a | Copies take at least 50 % of the pageable round trip at {size} px "
+        f"(falsified below 30 %) | {a} | {v['N1a']} |",
+        f"| N1b | Pinned buffers cut the copy time by at least half (falsified below 20 %) "
+        f"| {b} | {v['N1b']} |",
+        f"| N1c | Pinned round trip reaches at least 60 % of zero-copy frames per second "
+        f"(falsified below 40 %) | {c} | {v['N1c']} |",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     import matplotlib.pyplot as plt
 
@@ -145,6 +211,9 @@ def main() -> int:
             + "  ".join(f"{s} {r[s]:.3f}" for s in STAGES + ["other"] if r[s] > 0.0005)
         )
 
+    result = analysis(rows)
+    (res_dir / "e0_trace_analysis.json").write_text(json.dumps(result, indent=2) + "\n")
+    print(markdown(rows, result))
     sizes = sorted({r["size"] for r in rows})
     fig, axes = plt.subplots(
         1,

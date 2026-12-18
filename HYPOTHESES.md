@@ -381,6 +381,39 @@ HEVC QP 34 at 96 px (padded to 160 px, as P3).
   the untouched 360 px run.
 - **Falsified if:** it is 10 points or more below in any suite.
 
+## N1: an Nsight Systems trace of the decode paths (registered 2026-12-18)
+
+E0 measured the copies of the round-trip path with a wall-clock timer (H1);
+N1 looks at the same paths with Nsight Systems (CUDA, NVTX and NVDEC API
+tracing; CPU sampling is not available without root) and tries the usual fix,
+pinned host and device buffers allocated once
+(`scripts/trace_decode.{py,sh}`, `scripts/trace_report.py`). One HEVC stream,
+one process, 320 frames of which the first 64 are dropped, at 256 and
+1024 px; four paths: NVDEC zero copy, NVDEC round trip through pageable host
+memory (as E0), the same round trip with pinned buffers, and software decode
+then upload. Registered before the full run. Disclosed: a 60-frame smoke test
+at 256 px, run while another experiment used the GPU, to check the tooling;
+there the pinned round trip took about half the time per frame of the
+pageable one. It is not reported as a result.
+
+### N1a: the copies dominate the round trip at 1024 px
+
+- **Prediction:** on the pageable round trip at 1024 px, the two copy ranges
+  take at least 50 % of the wall time per frame.
+- **Falsified if:** they take less than 30 %.
+
+### N1b: pinned buffers remove most of the copy cost
+
+- **Prediction:** at 1024 px, pinned buffers cut the time of the two copies
+  per frame by at least half against the pageable round trip.
+- **Falsified if:** they cut it by less than 20 %.
+
+### N1c: with pinned buffers the round trip comes close to zero copy
+
+- **Prediction:** at 1024 px, the pinned round trip reaches at least 60 % of
+  the zero-copy path's frames per second.
+- **Falsified if:** it reaches less than 40 %.
+
 ## Results log
 
 Statuses were set on 2026-12-16 from the numbers in `docs/RESULTS.md`. A prediction
@@ -419,4 +452,7 @@ the code the result was measured with.
 | B1a | open | | | |
 | B1b | open | | | |
 | B1c | open | | | |
+| N1a | open | | | |
+| N1b | open | | | |
+| N1c | open | | | |
 | X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |
