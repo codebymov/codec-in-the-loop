@@ -9,7 +9,8 @@ lost.
 
 **Short answer: the size of the frame matters far more than the codec or the
 QP.** At 360 px, the harshest setting tested (about 22 kbit/s per camera) left
-a vision-language-action policy as good as with untouched frames. Shrunk to
+a vision-language-action policy as good as with untouched frames on three of
+four LIBERO suites; only the long-horizon suite lost success (15 points). Shrunk to
 96 px, the same policy on the same tasks lost 19 points of task success at a
 moderate QP and 78 at the harshest.
 
@@ -25,7 +26,7 @@ moderate QP and 78 at the harshest.
 | What goes first in a small frame? | Chroma subsampling (4:2:0) with no codec at all, and HEVC 4:4:4 | Colour, for PushT: 4:2:0 alone costs 7.2 points, and 4:4:4 wins back 6 to 9 points at every QP. SmolVLA does not care |
 | What does a real link do to it? | Delay, low-delay CBR and packet loss in front of PushT | Up to 200 ms of delay costs nothing measurable and 400 ms costs 10 points. Losing 5 % of P-frames, with a keyframe every second, costs nothing measurable |
 | Can training on coded frames fix it? | The PushT policy fine-tuned twice, on clean and on coded demonstrations, then both put through the codec | Only partly. The coded fine-tune loses about 8 points less at QP 34 and 40, nothing less at QP 28, and still loses 39 points at QP 40. It costs nothing on clean frames |
-| Does it hold on other tasks? | SmolVLA on three more LIBERO suites (object, goal, long-horizon), 320 episodes per setting; long-horizon still running | At 360 px, yes: QP 46 costs nothing on object or goal either. At 96 px, it depends on the task: QP 34 costs 29 points on object (85.3 % to 55.9 %) and nothing on goal |
+| Does it hold on other tasks? | SmolVLA on three more LIBERO suites (object, goal, long-horizon), 320 episodes per setting; the last setting still running | Mostly. At 360 px, QP 46 costs nothing on object or goal, but 15 points on the long-horizon suite (73.4 % to 58.4 %), where one task chains several steps. At 96 px it depends on the task: QP 34 costs 29 points on object (85.3 % to 55.9 %) and nothing on goal |
 
 Every prediction was written down in [`HYPOTHESES.md`](HYPOTHESES.md),
 with the number at which it would count as wrong, before the run that tests
@@ -63,9 +64,11 @@ The same results in more detail, with links to each experiment's section of
    frames, falls the same way: from 58.6 % to 2 to 5 % at QP 46. Two registered
    predictions failed on the way here: P1a (PushT is unharmed at moderate QP)
    and P2b (the harshest QP breaks LIBERO at 360 px).
-   Two more LIBERO suites (B1, long-horizon still running) agree at 360 px:
-   QP 46 costs nothing on `libero_object` (-2.2 points, interval -6.7 to 2.3)
-   or `libero_goal` (1.9, -3.1 to 6.9). At 96 px the damage depends on the
+   Three more LIBERO suites (B1, one setting still running) mostly agree at
+   360 px: QP 46 costs nothing on `libero_object` (-2.2 points, interval -6.7
+   to 2.3) or `libero_goal` (1.9, -3.1 to 6.9), but 15.0 points on the
+   long-horizon `libero_10` (7.7 to 22.3), whose tasks chain two steps and
+   run up to 520 control steps, so a small error has longer to build up. At 96 px the damage depends on the
    task: QP 34 costs 29.4 points on object (22.7 to 36.1) and none on goal
    (0.0, -5.2 to 5.2). One possible reason, not tested: object tasks hinge
    on telling small grocery items apart by their labels, goal tasks on large,
@@ -137,13 +140,14 @@ The same results in more detail, with links to each experiment's section of
 
 ## Kinetix, PushT and LIBERO compared
 
-| | Kinetix (E1, E2) | PushT (P1, X3) | LIBERO (P2) | LIBERO at 96 px (P3) |
-|---|---|---|---|---|
-| What is measured | Position, velocity and contact recovered from coded frames by a fixed estimator, against the simulator's ground truth | Closed-loop success of a diffusion policy | Closed-loop success of a vision-language-action policy (SmolVLA) | As P2 |
-| Frames | 256, 512 and 1024 px at 30 fps, coded as clips after the run | One camera at 96 px, 10 fps, coded live | Two cameras at 360 px, 20 fps, coded live | P2's cameras reduced to 96 px, coded, scaled back to 360 px |
-| Does an error feed back? | No | Yes | Yes | Yes |
-| At the harshest QP | Errors mostly stay below twice the lossless floor; 3 of 20 configurations at 256 px pass it | Success 58.6 % falls to 2 to 5 % | No change (85 to 87 %) | Success 86.6 % falls to 8.6 % (HEVC) |
-| 4:2:0 alone | Colour-class error stays at 0.41 % at 256 px; nothing at 1024 px | -7.2 points | No change | No change |
+| | Kinetix (E1, E2) | PushT (P1, X3) | LIBERO (P2) | LIBERO at 96 px (P3) | Other LIBERO suites (B1) |
+|---|---|---|---|---|---|
+| What is measured | Position, velocity and contact recovered from coded frames by a fixed estimator, against the simulator's ground truth | Closed-loop success of a diffusion policy | Closed-loop success of a vision-language-action policy (SmolVLA) | As P2 | As P2, on the object, goal and long-horizon suites; 320 episodes at four settings |
+| Frames | 256, 512 and 1024 px at 30 fps, coded as clips after the run | One camera at 96 px, 10 fps, coded live | Two cameras at 360 px, 20 fps, coded live | P2's cameras reduced to 96 px, coded, scaled back to 360 px | As P2, and as P3 |
+| Does an error feed back? | No | Yes | Yes | Yes | Yes |
+| At the harshest QP | Errors mostly stay below twice the lossless floor; 3 of 20 configurations at 256 px pass it | Success 58.6 % falls to 2 to 5 % | No change (85 to 87 %) | Success 86.6 % falls to 8.6 % (HEVC) | 360 px, QP 46: no change on object and goal; 73.4 % falls to 58.4 % on long-horizon |
+| 96 px, HEVC QP 34 | Not tested | Success 58.6 % falls to 26.8 % (PushT's own 96 px) | Not tested | 86.6 % falls to 67.6 % | Object: 85.3 % falls to 55.9 %. Goal: no change |
+| 4:2:0 alone | Colour-class error stays at 0.41 % at 256 px; nothing at 1024 px | -7.2 points | No change | No change | Not tested |
 
 What carries over between the three:
 
@@ -151,11 +155,15 @@ What carries over between the three:
   and chroma subsampling shows up at 96 px and 256 px and fades by 360 px and
   1024 px. One explanation fits all three: at the same QP, a small frame loses
   a larger share of the pixels that carry the task (the T-block's edge in
-  PushT, outlines and small entities in Kinetix).
+  PushT, outlines and small entities in Kinetix). B1 adds that how much it
+  matters depends on the task: at 96 px, QP 34 costs 29 points on LIBERO's
+  object suite and nothing on its goal suite.
 - **An open-loop measurement understates closed-loop harm.** At comparable
   QPs, Kinetix position and velocity errors mostly stay below twice their
   lossless floor, but the PushT policy loses most of its success. A small per-frame error that feeds back
-  through the policy builds up over an episode of 300 steps.
+  through the policy builds up over an episode of 300 steps. B1 points the
+  same way within LIBERO: at 360 px, QP 46 harms only the long-horizon suite,
+  whose episodes run up to 520 steps.
 - **A large pretrained policy tolerates somewhat more, but not at 96 px.**
   P3 tested this by reducing LIBERO's cameras to 96 px. SmolVLA then loses
   success to quantisation much as PushT does, if a little later: 93 % of its
