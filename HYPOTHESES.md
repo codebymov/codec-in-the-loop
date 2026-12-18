@@ -518,9 +518,9 @@ the code the result was measured with.
 | N1a | supported | 2026-12-18 | ae6fb2a | copies 89 % of the pageable round trip at 1024 px |
 | N1b | supported | 2026-12-18 | ae6fb2a | pinned buffers cut the copy time by 72 % |
 | N1c | supported | 2026-12-18 | ae6fb2a | pinned round trip 62 % of zero-copy frames per second |
-| K1a | open | | | |
-| K1b | open | | | |
-| N2a | open | | | |
-| N2b | open | | | |
-| N2c | open | | | |
+| K1a | supported | 2026-12-18 | 648d3b9 | fused 0.014 ms GPU per frame against 0.129 ms (11 %) at 1024 px |
+| K1b | supported | 2026-12-18 | 648d3b9 | 1.69 times the frames per second at 1024 px (4,783 against 2,830) |
+| N2a | falsified | 2026-12-18 | 648d3b9 | throughput 0.92 times one stream (held); one-stream utilisation read 37 to 41 % (below 50 %), a reading too short to trust; 95 to 100 % in an exploratory 7 s run |
+| N2b | supported | 2026-12-18 | 648d3b9 | threads 99 % and 100 % of processes at 4 and 8 streams |
+| N2c | inconclusive | 2026-12-18 | 648d3b9 | 8 processes 92 % of one stream; threads lose the same |
 | X3 | exploratory (no status) | 2026-12-16 | 310f8c8 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

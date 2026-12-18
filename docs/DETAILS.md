@@ -58,8 +58,14 @@ The same results in more detail, with links to each experiment's section of
    (N1) puts it at 89 % and shows the GPU busy for under half of it: the rest
    is the host staging pageable memory. Pinned host and device buffers,
    allocated once, cut the copy time by 72 % and lift that path from 983 to
-   3,034 frames per second, 62 % of zero copy
-   ([N1](RESULTS.md#results-n1-an-nsight-systems-trace-of-the-decode-paths-and-a-fix)).
+   3,034 frames per second, 62 % of zero copy. A fused CUDA kernel from the
+   decoder's NV12 surface to a normalised float32 tensor replaces six
+   kernels with one (11 % of their GPU time) and makes decode-to-tensor 1.69
+   times faster (K1). One stream already keeps NVDEC busy: 2 to 8 streams, as
+   threads or processes, give 0.92 times its frames per second (N2).
+   [N1](RESULTS.md#results-n1-an-nsight-systems-trace-of-the-decode-paths-and-a-fix),
+   [K1](RESULTS.md#results-k1-a-fused-cuda-kernel-from-nv12-to-a-model-ready-tensor),
+   [N2](RESULTS.md#results-n2-several-decode-streams-in-one-process-or-in-many).
    At 256 px with several
    streams, software decode is faster. For sampling random frames during
    training, a keyframe every 8 frames gives 12.5 times the throughput of one
@@ -100,6 +106,8 @@ The same results in more detail, with links to each experiment's section of
 | Training data, random single frames or 16-frame clips | Keyframe every 8 frames; NVDEC from 1024 px up, CPU decode at 256 px | R2 |
 | Training data, read sequentially | Long keyframe interval (250) | R2 |
 | A loader that must hand decoded frames over on the host | Pinned host and device buffers, allocated once (a small ring); better, keep frames on the GPU | N1 |
+| Decoded frames to model input | NVDEC's NV12 output and one fused kernel for colour, layout and normalisation | K1 |
+| Many videos to decode at once | One decode stream fills NVDEC; threads and processes do equally well; put the parallelism after decode | N2 |
 | Storage and transmission | AV1 where it can be decoded; no B-frames at constant QP | E1 (H2) |
 
 ## Kinetix, PushT and LIBERO compared
@@ -172,7 +180,7 @@ settings in B1. The PushT baseline (58.6 %) is below its model card's
 65.4 %, and the cause was not found. Every comparison is therefore made against
 the untouched run of the same sweep. The E0 multi-stream design (one CUDA
 context per process) and the ARM platforms are recorded as not run. The
-Nsight Systems trace (N1) covers one stream per path and has no CPU sampling.
+The Nsight Systems traces (N1, K1, N2) have no CPU sampling or GPU metrics (both need root here).
 
 ## Running
 
@@ -203,7 +211,8 @@ uv run cil run configs/experiments/t1_eval_clean.yaml            # and t1_eval_c
 uv run cil report --experiment p2                                # analysis JSON and figure (also t1, b1)
 uv run cil report --experiment overview                          # front-page figure
 uv run cil run configs/experiments/b1_libero_object.yaml         # and b1_libero_goal, b1_libero_10; 1.3, 1.2 and 2.6 h
-scripts/trace_decode.sh && uv run python scripts/trace_report.py # N1, Nsight Systems traces, under a minute
+scripts/trace_decode.sh && uv run python scripts/trace_report.py # N1 and K1, Nsight Systems traces, under a minute
+scripts/trace_streams.sh && uv run python scripts/streams_report.py # N2, 1 to 8 decode streams
 ```
 
 A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4), 4.5 h (X3), 5.1 h (B1) or 9.2 h (T1: 1.6 h training, 7.6 h evaluation) on this machine.
@@ -244,7 +253,8 @@ In the order I would do them:
    why the PushT baseline is below its model card.
 5. **The GPU-only path (R1).** Encode from simulator tensors already on the
    GPU, without a copy through the host. Measure E0 with several decoders in
-   one process, and trace them with Nsight Systems (N1 covers one stream).
+   one process. Done for decode in N2 (one stream fills NVDEC); still to do
+   for encode.
 6. **Other hardware.** A data-centre GPU and Jetson/ARM (X1), with the NEON and
    CUDA colour-conversion kernels.
 7. **Metric clean-up.** Replace or drop Kinetix's contact-timing metric, which

@@ -11,6 +11,8 @@ Contents:
 - [Implementation notes](#implementation-notes)
 - [E0: decode-to-tensor throughput](#results-v01-e0-decode-to-tensor-throughput)
 - [N1: an Nsight Systems trace of the decode paths](#results-n1-an-nsight-systems-trace-of-the-decode-paths-and-a-fix)
+- [K1: a fused CUDA kernel from NV12 to a model-ready tensor](#results-k1-a-fused-cuda-kernel-from-nv12-to-a-model-ready-tensor)
+- [N2: several decode streams, in one process or in many](#results-n2-several-decode-streams-in-one-process-or-in-many)
 - [E1 and E2 on the VBR grid](#results-v01-e1-and-e2-on-grid_v01)
 - [E1 and E2 on the constant-QP grid](#results-constant-qp-grid-e1-and-e2)
 - [R2: random-access decode for training](#results-r2-random-access-decode-for-training)
@@ -218,6 +220,171 @@ Known problems:
   done with a frame before the next arrives; a real loader needs a small
   ring of buffers.
 - N1c holds narrowly (62 % against a threshold of 60 %).
+
+## Results (K1: a fused CUDA kernel from NV12 to a model-ready tensor)
+
+A training loader that reads video usually takes NVDEC's RGB output and then
+transposes it to CHW, casts it to float, divides by 255 and normalises it, one
+array operation at a time. K1 replaces all of that, and NVDEC's own colour
+conversion, with one CUDA kernel: it reads the decoder's NV12 surface and
+writes the normalised float32 CHW tensor
+([`native/cuda/nv12_to_tensor.cu`](../native/cuda/nv12_to_tensor.cu),
+compiled at run time with NVRTC by `cil/cuda_kernels.py`; no `nvcc` needed).
+Predictions K1a and K1b were registered before any timing run
+(`HYPOTHESES.md`, commit `648d3b9`).
+
+The kernel:
+
+- One thread per 2x2 block of pixels, which shares one U,V pair: two 2-byte Y
+  loads and one 2-byte UV load, then four pixels written as `float2` pairs to
+  each of the three planes.
+- The colour conversion is the one in the C++ CPU kernel (BT.601 limited
+  range, replicated chroma, 13-bit fixed point), so its 8-bit output is
+  bit-exact with the scalar and AVX2 CPU kernels; `tests/test_cuda_kernels.py`
+  checks this on random frames from 16 px to 1024 px, including values outside
+  the legal range and a pitched (padded) surface. Normalisation is folded into
+  one multiply-add per channel (`x / (255 std) - mean / std`); the float32
+  output matches a float64 reference to within 1e-6 of its range, the float16
+  variant to within 2e-3.
+- Against NVDEC's own RGB output on a real frame, the mean difference is 0.57
+  levels and the largest 34, at colour edges: NVDEC interpolates chroma, this
+  kernel (like the CPU one) replicates it.
+
+Setup: N1's harness (`scripts/trace_decode.py`), one HEVC stream, one
+process, 320 frames of which the first 64 are dropped, at 256 and 1024 px,
+traced with Nsight Systems. Two paths that end in the same tensor:
+
+- **NVDEC RGB, then CuPy steps:** `transpose`, `ascontiguousarray`,
+  `astype(float32)`, `/ 255`, `- mean`, `/ std` (`prep_reference`).
+- **NVDEC NV12, fused CUDA kernel:** the decoder's NV12 output, then
+  `nv12_to_tensor(..., "chw_f32")`.
+
+![K1: time per frame from decode to a normalised tensor, and the GPU kernels per frame](../results/fig_k1_kernel.png)
+
+| Size | Path | ms per frame | Frames per second | Decode | To normalised tensor | Other | GPU kernel time | Kernels per frame |
+|---|---|---|---|---|---|---|---|---|
+| 256 px | NVDEC RGB, then CuPy steps | 0.262 | 3,819 | 0.110 | 0.142 | 0.009 | 0.011 | 7 |
+| 256 px | NVDEC NV12, fused CUDA kernel | 0.086 | 11,572 | 0.063 | 0.019 | 0.005 | 0.002 | 2 |
+| 1024 px | NVDEC RGB, then CuPy steps | 0.353 | 2,830 | 0.132 | 0.208 | 0.013 | 0.129 | 7 |
+| 1024 px | NVDEC NV12, fused CUDA kernel | 0.209 | 4,783 | 0.165 | 0.036 | 0.008 | 0.014 | 2 |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| K1a | Fused kernel GPU time at most a third of the reference path's at 1024 px (falsified above two thirds) | 0.014 against 0.129 ms (11 %) | supported |
+| K1b | Fused path at least 1.25 times the reference's frames per second (falsified below 1.05) | 1.69 times | supported |
+
+"Decode" includes wrapping the frame as a tensor; "GPU kernel time" is from
+CUDA's own kernel records and includes PyNvVideoCodec's kernels
+(`ConvertNV12BLtoNV12`, which both paths run, and `YuvToRgbKernel`).
+
+What this shows:
+
+- **One kernel does the work of six.** At 1024 px the reference path runs
+  seven kernels per frame for 0.129 ms of GPU time; the fused path runs two
+  (the decoder's own surface copy and the fused kernel) for 0.014 ms, 11 %.
+  The fused kernel alone takes 0.011 ms, against 0.111 ms for the five CuPy
+  kernels: each of those reads and writes the whole frame, four of them as
+  float32.
+- **End to end it is 1.69 times faster, and almost free.** Decode to a
+  normalised tensor runs at 4,783 frames per second at 1024 px, against 2,830
+  for the reference path, and within 2 % of plain zero-copy decode in N1
+  (4,858). At 256 px the gain is 3.0 times (11,572 against 3,819).
+- **The reference path loses more on the host than on the GPU.** Its tensor
+  steps take 0.208 ms of host time at 1024 px for 0.11 ms of GPU work: each
+  CuPy operation is a separate launch and a new allocation. At 256 px, where
+  the GPU work is 0.01 ms, it is almost all launch overhead (0.142 ms).
+
+Known problems:
+
+- The kernel times are measured with the frame in the GPU's 32 MB L2 cache
+  (a 1024 px float32 frame is 12 MB). The fused kernel moves about 13.5 MB
+  per frame in 0.011 ms, more than the 448 GB/s of DRAM could; a loader that
+  batches many frames before use would see DRAM-bound times, about 0.03 ms
+  per frame for the fused kernel and several times that for the reference.
+- One stream, synchronised after each stage, as in N1: no overlap between
+  decode and conversion, which a real loader would use.
+- The reference is a straightforward CuPy version; a fused CuPy
+  `ElementwiseKernel` or `torch.compile` would close part of the gap. The
+  comparison is with what a loader typically does, not with the best
+  possible array code.
+- One NVDEC output format (8-bit 4:2:0); 10-bit (P016) and 4:4:4 surfaces
+  are not handled.
+
+## Results (N2: several decode streams, in one process or in many)
+
+E0 decoded several streams with one process, and so one CUDA context, per
+stream, and its summed throughput at 1024 px stayed near that of N1's single
+stream. N2 asks why, and whether one process with a thread per stream does
+better (`scripts/trace_streams.{py,sh}`, `scripts/streams_report.py`): HEVC at
+1024 px, NVDEC to NV12 in device memory (no colour conversion), 1, 2, 4 and 8
+streams, as threads in one process and as separate processes; 6,000 frames per
+stream after 64 warm-up frames, all workers released together by a barrier;
+three repeats; `nvidia-smi` samples the decoder's utilisation every 100 ms.
+One extra Nsight Systems trace of 4 streams in each mode shows the decode
+calls. Predictions N2a to N2c were registered before the runs (commit
+`648d3b9`); they were not blind (E0 and N1 were known), and a 2-stream smoke
+test is disclosed there. 24 runs and 2 traces
+(`results/n2_streams.jsonl`; analysis in `results/n2_streams_analysis.json`).
+
+![N2: aggregate frames per second against stream count, and the decode calls of four streams in each mode](../results/fig_n2_streams.png)
+
+| Streams | Mode | Frames per second, all streams (min to max of 3) | Per stream | Decoder busy |
+|---|---|---|---|---|
+| 1 | threads, one process | 4,776 (4,770 to 4,827) | 4,776 | 41 % |
+| 1 | one process per stream | 4,771 (4,748 to 4,781) | 4,771 | 37 % |
+| 2 | threads, one process | 4,375 (4,363 to 4,382) | 2,187 | 79 % |
+| 2 | one process per stream | 4,397 (4,377 to 4,402) | 2,198 | 86 % |
+| 4 | threads, one process | 4,368 (4,348 to 4,398) | 1,092 | 89 % |
+| 4 | one process per stream | 4,397 (4,381 to 4,422) | 1,099 | 89 % |
+| 8 | threads, one process | 4,380 (4,350 to 4,383) | 547 | 95 % |
+| 8 | one process per stream | 4,397 (4,396 to 4,406) | 550 | 96 % |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| N2a | More streams give at most 1.3 times one stream, and one stream keeps the decoder at least 80 % busy (falsified at 1.6 times or below 50 %) | 2: 0.92, 4: 0.92, 8: 0.92 times; 37 % busy | falsified |
+| N2b | Threads reach at least 95 % of processes at 4 and 8 streams (falsified below 80 %) | 4: 99 %, 8: 100 % | supported |
+| N2c | 8 processes reach at most 90 % of one stream (falsified at 100 %) | 92 % | inconclusive |
+
+
+What this shows:
+
+- **One stream already fills the decoder.** Two, four or eight streams give
+  0.92 times the frames per second of one, in either mode: about 4,400 frames
+  per second at 1024 px is what NVDEC delivers for HEVC on this GPU, however
+  it is fed. The timelines show it: with four streams each `Decode` call takes
+  about 1.7 ms, because the four streams wait their turn on the same decoder.
+  For a training loader this means more decode threads add nothing once one
+  stream keeps NVDEC busy; the time is better spent on the steps after decode
+  (K1).
+- **N2a is falsified as registered, on the utilisation half.** The throughput
+  half held (at most 0.92 times one stream, against at most 1.3), but the
+  one-stream runs read 37 to 41 % decoder utilisation, below the 50 % that
+  falsifies. Those readings are not trustworthy: the same run read 23 % to
+  76 % across repeats, because one stream finishes its 6,000 frames in 1.3 s,
+  about as long as `nvidia-smi` averages over. In an exploratory run of one
+  stream over four files in a row (7.3 s, not registered), utilisation read
+  95 to 100 % (median 100 %) at 4,457 frames per second.
+- **Threads and processes perform the same** (99 % and 100 % at 4 and 8
+  streams; N2b supported). One CUDA context with a thread per stream costs
+  nothing against a context per process, so the GIL is evidently not a
+  limit here: PyNvVideoCodec waits on the decoder without holding it.
+- **No context cost is established** (N2c inconclusive: 8 processes reach
+  92 % of one stream, between the thresholds). Threads, with one context,
+  lose the same 8 %, and the exploratory 7 s single-stream run is at the
+  multi-stream level, so the drop goes with run length rather than with
+  contexts.
+
+Known problems:
+
+- Run length grows with the stream count (1.3 s for one stream, 11 s for
+  eight), and the higher one-stream figure may come from the short run, for
+  example from clocks; the exploratory long run points that way but is a
+  single run.
+- `nvidia-smi` utilisation is a coarse, averaged counter; Nsight's GPU metrics,
+  which would show the decoder engine directly, need root on this machine.
+- HEVC at 1024 px only, NV12 output; with RGB output or K1's kernel the GPU
+  work after decode is small (0.01 to 0.02 ms per frame) and would not change
+  the picture.
 
 ## Results (v0.1: E1 and E2 on `grid_v01`)
 

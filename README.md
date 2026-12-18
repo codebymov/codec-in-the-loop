@@ -28,11 +28,15 @@ them.*
    19 points.
 4. **Long tasks are more fragile.** On the long-horizon suite, QP 46 at
    360 px costs 15 points: small errors have 520 steps to build up.
-5. **In a decode pipeline, the host copies are the bottleneck, and pinned
-   buffers fix it.** NVDEC into GPU tensors is 5 to 6.6 times faster than
-   software decode at 1024 px. Copying through host memory takes 89 % of the
-   round trip; an Nsight Systems trace showed why, and pinned, reused buffers
-   made that path 3.1 times faster.
+5. **In a decode pipeline, the bottleneck is the work around the decoder.**
+   NVDEC into GPU tensors is 5 to 6.6 times faster than software decode at
+   1024 px. Copying through host memory takes 89 % of the round trip; an
+   Nsight Systems trace showed why, and pinned, reused buffers made that path
+   3.1 times faster. Turning the frame into a normalised tensor with the usual
+   array steps takes six kernels; my fused CUDA kernel does it in one and makes
+   decode-to-tensor 1.69 times faster, within 2 % of bare decoding. One
+   stream already fills NVDEC, so more decode threads or processes add
+   nothing.
 6. **Training on coded frames helps only a little.** Fine-tuning on coded
    demonstrations wins back about 8 points at harsh QPs and costs nothing on
    clean frames.
@@ -55,6 +59,13 @@ falls like PushT, whose camera is 96 px too.*
 memory spends most of its time in the two copies; pinned buffers cut them by
 72 %.*
 
+![Fused CUDA kernel: decode to a normalised tensor, and GPU kernels per frame](results/fig_k1_kernel.png)
+
+*From NVDEC's output to a normalised float32 tensor: NVDEC's RGB conversion
+plus five CuPy steps (six kernels, 0.12 ms of GPU time per frame at 1024 px)
+against one fused kernel on the NV12 surface (0.011 ms). Its 8-bit output is
+bit-exact with the CPU kernel.*
+
 ## What I tested
 
 | Question | Experiments |
@@ -66,11 +77,11 @@ memory spends most of its time in the two copies; pinned buffers cut them by
 | What does a real link do? | Delay, low-delay CBR, packet loss (P4) |
 | Can training on coded frames fix it? | PushT fine-tuned on clean and on coded demonstrations (T1) |
 | Does it hold on other tasks? | Three more LIBERO suites (B1) |
-| Where does decode time go? | Throughput, random access and an Nsight Systems trace (E0, R2, N1) |
+| Where does decode time go, and can I fix it? | Throughput, random access, Nsight Systems traces, a fused CUDA kernel, 1 to 8 streams (E0, R2, N1, K1, N2) |
 
 41,340 policy episodes and about 89,000 coded clips, all on one RTX 5060 Ti.
 Every prediction was written down in [HYPOTHESES.md](HYPOTHESES.md) before its
-run, with the number that would prove it wrong; six were wrong and are
+run, with the number that would prove it wrong; seven were wrong and are
 reported as such.
 
 ## Recommended settings
@@ -82,6 +93,8 @@ reported as such.
 | Lossy link | Keyframe every second; latency at or below 200 ms |
 | Training loader, random access | Keyframe every 8 frames; NVDEC from 1024 px up |
 | Loader that hands frames over on the host | Pinned buffers, allocated once; better, stay on the GPU |
+| Decoded frames to model input | Ask NVDEC for NV12 and convert, lay out and normalise in one kernel |
+| Many videos to decode | One stream fills NVDEC; parallelise the steps after decode instead |
 | Choosing a QP for a new policy | Measure closed-loop success; do not trust PSNR or VMAF |
 
 ## How it works
@@ -90,8 +103,9 @@ One command per experiment (`cil run <config>.yaml`). Frames are coded
 through NVENC and NVDEC via PyNvVideoCodec and FFmpeg; every measurement goes
 to a CSV with a manifest of GPU, driver and commit. Policies run through
 LeRobot's own evaluation with a codec between the simulator and the policy.
-A C++ AVX2 NV12-to-RGB kernel runs at about 4,400 megapixels per second on one
-thread.
+Two colour kernels of my own: C++ AVX2 on the CPU (about 4,400 megapixels per
+second on one thread) and a fused CUDA kernel from NV12 to a normalised tensor,
+bit-exact with each other.
 
 ```bash
 uv sync --extra sim --extra gpu
