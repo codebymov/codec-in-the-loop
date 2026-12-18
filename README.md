@@ -1,41 +1,49 @@
 # codec-in-the-loop
 
-What does hardware video coding (NVENC and NVDEC: H.264, HEVC, AV1) do to the
-frames that robot learning runs on? This benchmark measures it in three settings:
+Robots learn from camera frames, and those frames are almost always
+video-coded somewhere: on the way to storage, into a training loader, or over
+a link to the controller. I wanted to know when that coding starts to cost the
+robot something. So I put NVIDIA's hardware codecs (NVENC and NVDEC; H.264,
+HEVC and AV1) in front of things that use the frames, and measured what they
+lost.
 
-- **Physics.** Clips from the [Kinetix](https://github.com/FLAIROx/Kinetix)
-  2D simulator, with exact ground truth. Experiments E1 and E2.
-- **Closed-loop control.** Two frozen public robot policies,
-  `lerobot/diffusion_pusht` (PushT) and `lerobot/smolvla_libero` (LIBERO).
-  Every camera frame a policy sees is encoded and decoded first. Experiments
-  P1 to P4 and X3 (T1, fine-tuning on coded frames, is running).
-- **Data loading.** Decoding straight to GPU tensors, and random access during
-  training. Experiments E0 and R2.
+**Short answer: the size of the frame matters far more than the codec or the
+QP.** At 360 px, the harshest setting tested (about 22 kbit/s per camera) left
+a vision-language-action policy as good as with untouched frames. Shrunk to
+96 px, the same policy on the same tasks lost 19 points of task success at a
+moderate QP and 78 at the harshest.
 
-Predictions are registered in `HYPOTHESES.md` with a threshold at which each
-counts as falsified. Most were registered before any data; the two sets
-written after earlier results were seen (the constant-QP grid and X3) are
-marked as such. Several predictions were falsified, and are reported that
-way.
+## What I tested, and what came out
 
-Status: v0.1 runs complete, plus P3 and P4 (2026-12-17); T1 is running. The
-runs used one machine (RTX 5060 Ti, driver 580, FFmpeg 8.1) and include 32,500
-policy episodes and about 89,000 coded clip measurements.
+| Question | What I ran | What I found |
+|---|---|---|
+| Does a robot policy still work when every camera frame is coded? | Two public LeRobot policies, a diffusion policy on PushT (96 px) and SmolVLA on LIBERO (360 px); every frame encoded and decoded before the policy sees it; 500 episodes per setting | PushT loses more than half its success at HEVC QP 34 (58.6 % to 26.8 %). SmolVLA loses nothing at any QP tested, down to 0.01 bits per pixel |
+| Is that the policy or the frame size? | SmolVLA again, with the camera shrunk to 96 px before coding | The frame size. The same policy falls from 86.6 % to 67.6 % at QP 34 and to 8.6 % at QP 46. Shrinking alone costs nothing |
+| With a fixed bit budget, shrink the frame or raise the QP? | 360 px at QP 46 against 96 px at QP 34, both about 20 kbit/s per camera | Raise the QP. The full frame keeps 86.8 %; the small one loses 19 points |
+| Can PSNR or VMAF tell you when it breaks? | About 70,000 coded clips from the Kinetix physics simulator, scored against its exact ground truth; both policies | No. VMAF correlates with the error in recovered positions at only -0.10 to -0.17, and the same 28 dB means full success on LIBERO and collapse on PushT |
+| What goes first in a small frame? | Chroma subsampling (4:2:0) with no codec at all, and HEVC 4:4:4 | Colour, for PushT: 4:2:0 alone costs 7.2 points, and 4:4:4 wins back 6 to 9 points at every QP. SmolVLA does not care |
+| What does a real link do to it? | Delay, low-delay CBR and packet loss in front of PushT | Up to 200 ms of delay costs nothing measurable and 400 ms costs 10 points. Losing 5 % of P-frames, with a keyframe every second, costs nothing measurable |
+| Where does hardware decode pay off for training data? | NVDEC straight into GPU tensors, sequential and random access | From 1024 px: 5 to 6.6 times software decode, and copies through host memory take 65 to 93 % of the time. A keyframe every 8 frames gives 12.5 times the random-access throughput for 1.7 times the bits |
+| Can training on coded frames fix it? Does it hold on other tasks? | PushT fine-tuned on coded frames; SmolVLA on three more LIBERO suites | Running, results on 18 December |
+
+Every prediction was written down in [`HYPOTHESES.md`](HYPOTHESES.md),
+with the number at which it would count as wrong, before the run that tests
+it (two later sets are marked as such). Several turned out wrong and are
+reported that way. Everything ran on one machine (RTX 5060 Ti, driver 580,
+FFmpeg 8.1): 32,500 policy episodes and about 89,000 coded clip measurements.
+Tables, intervals and known problems for each experiment are in
+[`docs/RESULTS.md`](docs/RESULTS.md).
 
 ![Policy success against rate and PSNR, PushT and LIBERO](results/fig_overview_policies.png)
 
-*Each point is one codec at one QP, from 500 episodes, as a percentage of the
-same benchmark's success with untouched frames (LIBERO 84.8 %; LIBERO with
-the camera reduced to 96 px 86.6 %; PushT 57.5 % pooled over two runs). Rate
-is per pixel of the source camera (360 px for LIBERO, 96 px for PushT). The
-same codecs and QPs leave SmolVLA on LIBERO untouched at 360 px; with the
-camera reduced to 96 px (P3, HEVC only) the same policy falls to 10 % at
-QP 46, as PushT does. With 4:4:4 chroma, PushT keeps its full success at the
-mildest settings. PSNR is against the frame before any resizing.*
+*Each point is one codec at one QP (500 episodes), as a share of the same
+benchmark's success with untouched frames. Rate is per pixel of the source
+camera. LIBERO at 360 px stays flat; the same policy with a 96 px camera (P3)
+falls like PushT. PSNR is against the frame before any resizing.*
 
 ## Findings
 
-Tables, intervals, setup and known problems for every experiment are in
+The same results in more detail, with links to each experiment's section of
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
 1. **The size of the frame the codec sees decides whether a QP is safe.** At
