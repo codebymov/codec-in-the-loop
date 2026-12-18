@@ -595,8 +595,8 @@ the code the result was measured with.
 | R1a | supported | 2026-12-18 | 671c119 | drop-in GPU loop 0.56 ms against 2.93 ms per frame at 360 px (19 %) |
 | R1b | supported | 2026-12-18 | 671c119 | frames on the GPU 1.71 times faster than the drop-in at 1024 px |
 | R1c | falsified | 2026-12-18 | 671c119 | bytes within 0.4 %, PSNR 1.9 to 2.0 dB lower: FFmpeg codes the keyframe at 0.8 x QP; with i_qfactor=1 the host loop matches (exploratory) |
-| S1a | open | | | |
-| S1b | open | | | |
-| S1c | open | | | |
-| S1d | open | | | |
+| S1a | supported | 2026-12-18 | 671c119 | QP 46 at 360 px cost 0.6 and 0.8 points |
+| S1b | supported | 2026-12-18 | 671c119 | QP 34 at 96 px cost 13.2 and 15.6 points |
+| S1c | supported | 2026-12-18 | 671c119 | PushT QP 34 cost 37.0 and 37.6 points |
+| S1d | supported | 2026-12-18 | 671c119 | largest span 5.8 points (PushT untouched, 58.6 to 64.4 %) |
 | X3 | exploratory (no status) | 2026-12-16 | 310f8c8 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

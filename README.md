@@ -19,7 +19,8 @@ them.*
 1. **Frame size decides whether a QP is safe, not the codec.** At 360 px,
    even HEVC QP 46 (about 22 kbit/s per camera) costs SmolVLA nothing on three
    of four LIBERO suites. Shrunk to 96 px, QP 34 costs 19 to 29 points on
-   three of them.
+   three of them. Both hold on two more sets of episode seeds, where seeds
+   moved success by at most 6 points.
 2. **PSNR and VMAF do not predict it.** Across about 70,000 coded physics
    clips, VMAF correlates with the position error at only -0.10 to -0.17, and
    the same 28 dB means full success for one policy and collapse for another.
@@ -78,10 +79,10 @@ bit-exact with the CPU kernel.*
 | What goes first in a small frame? | 4:2:0 against 4:4:4 (X3) |
 | What does a real link do? | Delay, low-delay CBR, packet loss (P4) |
 | Can training on coded frames fix it? | PushT fine-tuned on clean and on coded demonstrations (T1) |
-| Does it hold on other tasks? | Three more LIBERO suites (B1) |
+| Does it hold on other tasks and seeds? | Three more LIBERO suites (B1), the headline settings on two more seed sets (S1) |
 | Where does coding time go, and can I fix it? | Throughput, random access, Nsight Systems traces, a fused CUDA kernel, 1 to 8 streams, the coding loop on the GPU (E0, R2, N1, K1, N2, R1) |
 
-41,340 policy episodes and about 89,000 coded clips, all on one RTX 5060 Ti.
+47,340 policy episodes and about 89,000 coded clips, all on one RTX 5060 Ti.
 Every prediction was written down in [HYPOTHESES.md](HYPOTHESES.md) before its
 run, with the number that would prove it wrong; eight were wrong and are
 reported as such.

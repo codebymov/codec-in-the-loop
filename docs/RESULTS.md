@@ -23,6 +23,7 @@ Contents:
 - [P4: latency, CBR and packet loss in front of PushT](#results-p4-latency-cbr-and-packet-loss-in-front-of-pusht)
 - [T1: fine-tuning the PushT policy on coded frames](#results-t1-fine-tuning-the-pusht-policy-on-coded-frames)
 - [B1: the same settings on three more LIBERO suites](#results-b1-the-same-settings-on-three-more-libero-suites)
+- [S1: the headline results on two more seed sets](#results-s1-the-headline-results-on-two-more-seed-sets)
 
 ## How the measurement is defined
 
@@ -1304,3 +1305,62 @@ Known problems:
   ends. During the sweep only the README, `HYPOTHESES.md`, report code and
   the trace scripts changed; the policy, runner and codec code did not.
 - No restarts or stalls (`cache/watch/events.log`).
+
+## Results (S1: the headline results on two more seed sets)
+
+Every policy condition above ran once, on episode seeds from 1000. S1 reruns
+the six conditions the headline findings rest on (LIBERO `libero_spatial`
+untouched and HEVC QP 46 at 360 px, untouched and HEVC QP 34 at 96 px; PushT
+untouched and HEVC QP 34) on seeds from 2000 and from 3000, 500 episodes
+each, everything else as P1 to P3 (`configs/experiments/s1_*.yaml`,
+`scripts/s1_report.py`). Predictions S1a to S1d were registered before the
+runs (`HYPOTHESES.md`, commit `671c119`). 6,000 episodes, about 7 hours.
+
+![S1: success of the six headline conditions on three episode-seed sets](../results/fig_s1_seeds.png)
+
+| Condition | Seeds from 1000 | from 2000 | from 3000 | Span |
+|---|---|---|---|---|
+| LIBERO untouched, 360 px | 85.0 % | 84.4 % | 84.4 % | 0.6 |
+| LIBERO HEVC QP 46, 360 px | 86.8 % | 83.8 % | 83.6 % | 3.2 |
+| LIBERO untouched, 96 px | 86.6 % | 85.8 % | 86.0 % | 0.8 |
+| LIBERO HEVC QP 34, 96 px | 67.6 % | 72.6 % | 70.4 % | 5.0 |
+| PushT untouched | 58.6 % | 59.8 % | 64.4 % | 5.8 |
+| PushT HEVC QP 34 | 26.8 % | 22.8 % | 26.8 % | 4.0 |
+
+| Cost against its untouched reference | Seeds from 1000 | from 2000 | from 3000 |
+|---|---|---|---|
+| LIBERO HEVC QP 46, 360 px | -1.8 (-6.1 to 2.5) | 0.6 (-3.9 to 5.1) | 0.8 (-3.7 to 5.3) |
+| LIBERO HEVC QP 34, 96 px | 19.0 (13.9 to 24.1) | 13.2 (8.2 to 18.2) | 15.6 (10.6 to 20.6) |
+| PushT HEVC QP 34 | 31.8 (26.0 to 37.6) | 37.0 (31.3 to 42.7) | 37.6 (31.9 to 43.3) |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| S1a | LIBERO QP 46 at 360 px costs under 5 points in each new seed set (falsified at 10) | 0.6, 0.8 | supported |
+| S1b | LIBERO QP 34 at 96 px costs at least 10 (falsified under 5) | 13.2, 15.6 | supported |
+| S1c | PushT QP 34 costs at least 20 (falsified under 10) | 37.0, 37.6 | supported |
+| S1d | Every condition spans at most 8 points over three seed sets (falsified above 15) | largest 5.8 | supported |
+
+
+Costs are in points against the untouched condition of the same seed set,
+with 95 % normal intervals. For seeds from 1000 the LIBERO references come
+from P3 (the run that had both frame sizes), so the QP 46 row there mixes P2
+and P3; P2's own reference gives -2.0.
+
+What this shows:
+
+- **All four predictions hold.** QP 46 at 360 px stays free (0.6 and 0.8
+  points), QP 34 at 96 px stays harmful (13.2 and 15.6, intervals clear of
+  zero), and PushT at QP 34 stays broken (37.0 and 37.6).
+- **Seed sets move success by at most 5.8 points**, about what 500 episodes
+  allow by chance (a 95 % interval is about ±4 points at 50 to 85 %). The
+  largest span is the untouched PushT policy (58.6 to 64.4 %), whose
+  baseline was already known to wander (DETAILS, lessons).
+- **The 96 px drop was a little high on the first seeds.** 19.0 points there,
+  13.2 and 15.6 here; the finding stands, its size is about 13 to 19 points.
+
+Known problems:
+
+- Three seed sets of one policy checkpoint each; the checkpoints themselves
+  were not retrained.
+- LIBERO `libero_spatial` and PushT only; B1's other suites ran once.
+- The keyframe-QP note from R1 applies here as in P1 to P3.

@@ -173,7 +173,9 @@ What carries over between the three:
 - **Episodes are not reproducible run to run.** In LeRobot evaluation, two
   stock runs with the same seeds differed in success for 3 of 8 episodes, so
   every condition is compared as an independent sample of 500 episodes. The
-  untouched PushT run, repeated, gave 58.6 % and then 56.4 %.
+  untouched PushT run, repeated, gave 58.6 % and then 56.4 %. S1 reran the six
+  headline conditions on two more seed sets: success moved by at most
+  5.8 points, and every headline finding held.
 - **Simulator workers set the batch size.** With 50 parallel PushT
   environments at about 1 GB each, the run was killed for running out of
   memory. The sweeps use 4 to 8 environments, which also stays within the
@@ -222,6 +224,7 @@ uv run cil run configs/experiments/b1_libero_object.yaml         # and b1_libero
 scripts/trace_decode.sh && uv run python scripts/trace_report.py # N1 and K1, Nsight Systems traces, under a minute
 scripts/trace_streams.sh && uv run python scripts/streams_report.py # N2, 1 to 8 decode streams
 uv run python scripts/bench_stream.py > results/r1_stream.jsonl && uv run python scripts/r1_report.py  # R1
+for c in configs/experiments/s1_*.yaml; do uv run cil run $c; done && uv run python scripts/s1_report.py  # S1
 ```
 
 A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4), 4.5 h (X3), 5.1 h (B1) or 9.2 h (T1: 1.6 h training, 7.6 h evaluation) on this machine.
@@ -258,7 +261,8 @@ In the order I would do them:
    setting. Still to do: several seeds per arm, a larger share of harsh
    levels in the training data, and training from scratch.
 4. **Breadth.** Partly done in B1: the other LIBERO suites at four settings.
-   Still to do: the full QP grid on them, and a larger policy (pi0.5). Repeat each condition, and find
+   Still to do: the full QP grid on them, and a larger policy (pi0.5). Headline conditions repeated on three seed sets in S1;
+   still to do: repeat the rest, and find
    why the PushT baseline is below its model card.
 5. **The GPU-only path (R1).** Encode from simulator tensors already on the
    GPU, without a copy through the host. Measure E0 with several decoders in
