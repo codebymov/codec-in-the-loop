@@ -1,0 +1,243 @@
+{
+  "suites": {
+    "object": {
+      "conditions": {
+        "none": {
+          "successes": 287,
+          "episodes": 320,
+          "success_rate": 0.896875,
+          "bpp_source": 0.0,
+          "psnr_rgb": Infinity
+        },
+        "none_r96": {
+          "successes": 273,
+          "episodes": 320,
+          "success_rate": 0.853125,
+          "bpp_source": 0.0,
+          "psnr_rgb": 26.835161851288944
+        },
+        "qp46": {
+          "successes": 294,
+          "episodes": 320,
+          "success_rate": 0.91875,
+          "bpp_source": 0.009255131457520927,
+          "psnr_rgb": 28.832961668219518
+        },
+        "qp34_r96": {
+          "successes": 179,
+          "episodes": 320,
+          "success_rate": 0.559375,
+          "bpp_source": 0.007711399882456709,
+          "psnr_rgb": 25.646546942190056
+        }
+      },
+      "drops": {
+        "qp46": {
+          "episodes": 320,
+          "successes": 294,
+          "success_rate": 0.91875,
+          "drop_points": -2.187499999999998,
+          "drop_lo": -6.6668970083699595,
+          "drop_hi": 2.2918970083699635
+        },
+        "qp34_r96": {
+          "episodes": 320,
+          "successes": 179,
+          "success_rate": 0.559375,
+          "drop_points": 29.375000000000007,
+          "drop_lo": 22.694291196498128,
+          "drop_hi": 36.05570880350189
+        },
+        "r96": {
+          "episodes": 320,
+          "successes": 273,
+          "success_rate": 0.853125,
+          "drop_points": 4.374999999999996,
+          "drop_lo": -0.738320437684064,
+          "drop_hi": 9.488320437684056
+        }
+      }
+    },
+    "goal": {
+      "conditions": {
+        "none": {
+          "successes": 285,
+          "episodes": 320,
+          "success_rate": 0.890625,
+          "bpp_source": 0.0,
+          "psnr_rgb": Infinity
+        },
+        "none_r96": {
+          "successes": 278,
+          "episodes": 320,
+          "success_rate": 0.86875,
+          "bpp_source": 0.0,
+          "psnr_rgb": 27.72488747515297
+        },
+        "qp46": {
+          "successes": 279,
+          "episodes": 320,
+          "success_rate": 0.871875,
+          "bpp_source": 0.00837366964170892,
+          "psnr_rgb": 29.50119142069346
+        },
+        "qp34_r96": {
+          "successes": 278,
+          "episodes": 320,
+          "success_rate": 0.86875,
+          "bpp_source": 0.0075341340215763246,
+          "psnr_rgb": 26.477098550883387
+        }
+      },
+      "drops": {
+        "qp46": {
+          "episodes": 320,
+          "successes": 279,
+          "success_rate": 0.871875,
+          "drop_points": 1.8750000000000044,
+          "drop_lo": -3.1354877312181353,
+          "drop_hi": 6.885487731218144
+        },
+        "qp34_r96": {
+          "episodes": 320,
+          "successes": 278,
+          "success_rate": 0.86875,
+          "drop_points": 0.0,
+          "drop_lo": -5.232306120990055,
+          "drop_hi": 5.232306120990055
+        },
+        "r96": {
+          "episodes": 320,
+          "successes": 278,
+          "success_rate": 0.86875,
+          "drop_points": 2.187499999999998,
+          "drop_lo": -2.8506382873382674,
+          "drop_hi": 7.225638287338263
+        }
+      }
+    },
+    "10": {
+      "conditions": {
+        "none": {
+          "successes": 235,
+          "episodes": 320,
+          "success_rate": 0.734375,
+          "bpp_source": 0.0,
+          "psnr_rgb": Infinity
+        },
+        "none_r96": {
+          "successes": 222,
+          "episodes": 320,
+          "success_rate": 0.69375,
+          "bpp_source": 0.0,
+          "psnr_rgb": 27.8100322274822
+        },
+        "qp46": {
+          "successes": 187,
+          "episodes": 320,
+          "success_rate": 0.584375,
+          "bpp_source": 0.006400762593130736,
+          "psnr_rgb": 29.536861769659485
+        },
+        "qp34_r96": {
+          "successes": 139,
+          "episodes": 320,
+          "success_rate": 0.434375,
+          "bpp_source": 0.005445921684481966,
+          "psnr_rgb": 26.41329039411156
+        }
+      },
+      "drops": {
+        "qp46": {
+          "episodes": 320,
+          "successes": 187,
+          "success_rate": 0.584375,
+          "drop_points": 15.000000000000002,
+          "drop_lo": 7.7490825607418845,
+          "drop_hi": 22.250917439258117
+        },
+        "qp34_r96": {
+          "episodes": 320,
+          "successes": 139,
+          "success_rate": 0.434375,
+          "drop_points": 25.937499999999996,
+          "drop_lo": 18.52120555197248,
+          "drop_hi": 33.353794448027514
+        },
+        "r96": {
+          "episodes": 320,
+          "successes": 222,
+          "success_rate": 0.69375,
+          "drop_points": 4.062500000000002,
+          "drop_lo": -2.93206160812411,
+          "drop_hi": 11.057061608124114
+        }
+      }
+    }
+  },
+  "context": {
+    "spatial": {
+      "conditions": {
+        "none": {
+          "successes": 425,
+          "episodes": 500,
+          "success_rate": 0.85,
+          "bpp_source": 0.0,
+          "psnr_rgb": Infinity
+        },
+        "none_r96": {
+          "successes": 433,
+          "episodes": 500,
+          "success_rate": 0.866,
+          "bpp_source": 0.0,
+          "psnr_rgb": 27.381651922820787
+        },
+        "qp46": {
+          "successes": 434,
+          "episodes": 500,
+          "success_rate": 0.868,
+          "bpp_source": 0.008441935105355694,
+          "psnr_rgb": 28.738172599322873
+        },
+        "qp34_r96": {
+          "successes": 338,
+          "episodes": 500,
+          "success_rate": 0.676,
+          "bpp_source": 0.007108356144819574,
+          "psnr_rgb": 26.189193815380637
+        }
+      },
+      "drops": {
+        "qp46": {
+          "episodes": 500,
+          "successes": 434,
+          "success_rate": 0.868,
+          "drop_points": -1.8000000000000016,
+          "drop_lo": -6.1126770377574084,
+          "drop_hi": 2.5126770377574053
+        },
+        "qp34_r96": {
+          "episodes": 500,
+          "successes": 338,
+          "success_rate": 0.676,
+          "drop_points": 18.999999999999993,
+          "drop_lo": 13.926150911191773,
+          "drop_hi": 24.073849088808213
+        },
+        "r96": {
+          "episodes": 500,
+          "successes": 433,
+          "success_rate": 0.866,
+          "drop_points": -1.6000000000000014,
+          "drop_lo": -5.925733765270351,
+          "drop_hi": 2.7257337652703484
+        }
+      }
+    }
+  },
+  "verdicts": {
+    "B1a": "falsified",
+    "B1b": "inconclusive",
+    "B1c": "supported"
+  }
+}
