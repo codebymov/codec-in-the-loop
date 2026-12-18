@@ -10,6 +10,7 @@ Contents:
 - [How the measurement is defined](#how-the-measurement-is-defined)
 - [Implementation notes](#implementation-notes)
 - [E0: decode-to-tensor throughput](#results-v01-e0-decode-to-tensor-throughput)
+- [N1: an Nsight Systems trace of the decode paths](#results-n1-an-nsight-systems-trace-of-the-decode-paths-and-a-fix)
 - [E1 and E2 on the VBR grid](#results-v01-e1-and-e2-on-grid_v01)
 - [E1 and E2 on the constant-QP grid](#results-constant-qp-grid-e1-and-e2)
 - [R2: random-access decode for training](#results-r2-random-access-decode-for-training)
@@ -18,6 +19,7 @@ Contents:
 - [P3: SmolVLA on LIBERO with a 96 px camera](#results-p3-smolvla-on-libero-with-a-96-px-camera)
 - [P4: latency, CBR and packet loss in front of PushT](#results-p4-latency-cbr-and-packet-loss-in-front-of-pusht)
 - [T1: fine-tuning the PushT policy on coded frames](#results-t1-fine-tuning-the-pusht-policy-on-coded-frames)
+- [B1: the same settings on three more LIBERO suites](#results-b1-the-same-settings-on-three-more-libero-suites)
 
 ## How the measurement is defined
 
@@ -52,8 +54,8 @@ Contents:
   config. An identical clip scores about 98.98, not 100, on this content.
 - Software reference encoders are implemented (`cil.codec.ffmpeg.encode(...,
   hardware=False)`) but are not part of the v0.1 grid.
-- E0 runs on `x86_dgpu` only; the ARM platforms, the Nsight Systems trace and the
-  NEON and CUDA kernels are recorded as not run.
+- E0 runs on `x86_dgpu` only; the ARM platforms and the NEON and CUDA kernels
+  are recorded as not run. The Nsight Systems trace is N1.
 
 ## Results (v0.1: E0 decode-to-tensor throughput)
 
@@ -105,9 +107,117 @@ Limits of this run:
   utilisation and power there rest on about four `nvidia-smi` samples.
 - X2: the single-thread AVX2 NV12-to-RGB kernel runs at about 4,400 megapixels
   per second against 500 for the scalar one (`results/e0_kernels.csv`). NEON and
-  CUDA kernels, the ARM platforms (X1) and the Nsight Systems trace were not run.
+  CUDA kernels and the ARM platforms (X1) were not run; the Nsight Systems
+  trace is N1 below.
 - The manifest marks the tree as dirty only because the result files were
   written before it; the code is commit `179fe2a`.
+
+## Results (N1: an Nsight Systems trace of the decode paths, and a fix)
+
+E0 found that copying decoded frames through host memory and back takes most
+of the time of the round-trip path (H1: 90 to 93 % by the timer, 65 to 83 %
+by throughput). E0 timed this from Python. N1 looks at the same paths with
+Nsight Systems and tries the standard fix: pinned host and device buffers,
+allocated once and reused for every frame. Predictions N1a to N1c were
+registered before the full run (`HYPOTHESES.md`, commit `022c9ef`); a
+60-frame smoke test at 256 px is disclosed there.
+
+Setup (`scripts/trace_decode.py`, `scripts/trace_decode.sh`,
+`scripts/trace_report.py`): one HEVC stream from E0, one process, 320 frames
+of which the first 64 are dropped, at 256 and 1024 px. Nsight Systems
+2026.5.2 traces CUDA (copies, kernels), NVTX ranges around each stage of
+each frame, and the NVDEC API. CPU sampling needs root on this machine
+(`perf_event_paranoid` 4) and was not used, so time spent inside a stage is
+not broken down further. Four paths:
+
+- **NVDEC, zero copy:** decode to RGB in device memory, wrap as a CuPy tensor
+  through DLPack (E0's `nvdec_zero_copy`).
+- **NVDEC, round trip via host:** as above, then `cupy.asnumpy` and
+  `cupy.asarray`, a new pageable host array and device array per frame (E0's
+  `nvdec_roundtrip`, and what a loader that hands frames over on the host
+  does).
+- **Round trip, pinned buffers:** the same two copies into a pinned host
+  buffer and a device buffer allocated once.
+- **Software decode, then upload:** FFmpeg's software decoder, the AVX2
+  NV12-to-RGB kernel on the CPU, then one upload (E0's `sw_to_gpu`).
+
+The GPU ran no other compute process (the desktop only). 8 traces, about 30 s
+in all (`results/e0_trace.csv`; analysis in `results/e0_trace_analysis.json`).
+The two 1024 px round-trip traces are in `results/traces/` (0.6 MB each) and
+open in the Nsight Systems GUI; the others are not committed.
+
+![N1: time per frame by stage on four decode paths, and a timeline of the round trip](../results/fig_e0_trace.png)
+
+| Size | Path | ms per frame | Frames per second | Decode | Copy D2H | Copy H2D | CPU colour conversion | Other | GPU time in copies |
+|---|---|---|---|---|---|---|---|---|---|
+| 256 px | NVDEC, zero copy | 0.084 | 11,952 | 0.079 | 0.000 | 0.000 | 0.000 | 0.005 | 0.001 |
+| 256 px | NVDEC, round trip via host | 0.158 | 6,339 | 0.059 | 0.037 | 0.055 | 0.000 | 0.007 | 0.022 |
+| 256 px | round trip, pinned buffers | 0.087 | 11,443 | 0.048 | 0.018 | 0.016 | 0.000 | 0.005 | 0.017 |
+| 256 px | software decode, then upload | 0.101 | 9,915 | 0.020 | 0.000 | 0.056 | 0.022 | 0.003 | 0.016 |
+| 1024 px | NVDEC, zero copy | 0.206 | 4,858 | 0.197 | 0.000 | 0.000 | 0.000 | 0.008 | 0.001 |
+| 1024 px | NVDEC, round trip via host | 1.017 | 983 | 0.099 | 0.377 | 0.527 | 0.000 | 0.014 | 0.398 |
+| 1024 px | round trip, pinned buffers | 0.330 | 3,034 | 0.066 | 0.121 | 0.134 | 0.000 | 0.008 | 0.237 |
+| 1024 px | software decode, then upload | 1.410 | 709 | 0.400 | 0.000 | 0.531 | 0.471 | 0.007 | 0.241 |
+
+| | Prediction | Measured | Status |
+|---|---|---|---|
+| N1a | Copies take at least 50 % of the pageable round trip at 1024 px (falsified below 30 %) | 89 % | supported |
+| N1b | Pinned buffers cut the copy time by at least half (falsified below 20 %) | 72 % less | supported |
+| N1c | Pinned round trip reaches at least 60 % of zero-copy frames per second (falsified below 40 %) | 62 % | supported |
+
+"Decode" is the time the host spends in the decoder call and in wrapping the
+frame (for software decode: waiting for FFmpeg's next frame). "GPU time in
+copies" is what the copy engines were busy, from CUDA's own records; the
+difference to the copy columns is time the host spends around the copy
+(allocating, staging pageable memory, synchronising).
+
+What this shows:
+
+- **The copies cost 89 % of the round trip at 1024 px** (0.90 of 1.02 ms per
+  frame), in line with E0's timer estimate (90 to 93 %). The GPU itself
+  spends only 0.40 ms per frame on them. The rest is the host's work around a
+  pageable copy: a new array per frame, and staging through a driver buffer
+  before the DMA can start. The timeline shows it: each host-to-device copy
+  occupies the host for about 0.5 ms, and the copy engine for a fraction of
+  that at its end.
+- **Pinned buffers are the fix.** Allocated once, they cut the copy time by
+  72 % (0.90 to 0.26 ms per frame) and bring the round trip from 983 to 3,034
+  frames per second: 3.1 times faster, and 62 % of zero copy (4,858). With
+  pinned memory nearly all of the copy time is the transfer itself (0.24 ms
+  of GPU time for two 3 MB copies, about 26 GB/s), so what remains is the
+  PCIe link. A loader that must pass frames through the host should pin and
+  reuse its buffers; one that does not need the host should not go there.
+- **At 256 px the copies are small** (0.09 ms per frame pageable, 0.03
+  pinned), and the pinned round trip (0.087 ms) is as fast as zero copy
+  (0.084). Per-call overhead dominates at this size, and software decode
+  (0.101 ms) is close behind, as in E0's H0.
+- **Software decode at 1024 px** splits evenly: 0.40 ms waiting for FFmpeg,
+  0.47 ms in the AVX2 colour conversion and 0.53 ms in the pageable upload.
+  The upload is the largest single stage, so pinning would help this path
+  too; the decoder alone would still cap it at about 2,500 frames per second.
+- **Zero copy is limited by the decoder.** Its decoder call takes 0.20 ms per
+  frame at 1024 px against 0.07 ms in the round trips; most likely the
+  round trips give NVDEC time to work ahead while the copies run, and zero
+  copy waits on it directly. This single stream (4,858 frames per second)
+  is above E0's four streams together (4,421), which shared the decoder
+  across four CUDA contexts.
+
+Known problems:
+
+- One stream, one process, HEVC only. E0's multi-stream cells are not
+  traced; there each stream had its own CUDA context, which Nsight would show
+  as time-slicing but which was not captured here.
+- No CPU sampling, so time inside the decoder call or inside a pageable copy
+  is not split further; the staging explanation above rests on the gap
+  between host and GPU copy time, not on a CPU profile.
+- NVTX ranges and the synchronisation after each stage add overhead (about a
+  microsecond per range, a few per cent at 256 px) and remove overlap between
+  stages that a real loader could exploit, so the frames per second here are
+  a lower bound for each path.
+- The pinned path reuses one buffer, which is only safe when the consumer is
+  done with a frame before the next arrives; a real loader needs a small
+  ring of buffers.
+- N1c holds narrowly (62 % against a threshold of 60 %).
 
 ## Results (v0.1: E1 and E2 on `grid_v01`)
 
@@ -821,3 +931,103 @@ Known problems:
   B1 configs and the README changed; the policy, runner and codec code did
   not. The watcher wrote both training logs to one file
   (`cache/t1_train_.log`, not committed), a bug in the watcher script.
+
+## Results (B1: the same settings on three more LIBERO suites)
+
+P2 and P3 used one LIBERO suite, `libero_spatial`. B1 asks whether their two
+main findings hold on the other three suites the same SmolVLA checkpoint was
+trained on: at 360 px even the harshest QP is harmless, and at 96 px a
+moderate QP is not. The suites are `libero_object` (pick and place of
+household objects), `libero_goal` (one scene, different goals) and `libero_10`
+(long-horizon, two-step tasks, up to 520 control steps against 220 to 300 for
+the others). Predictions B1a to B1c were registered before any run
+(`HYPOTHESES.md`, commit `c3ad495`); the suites had only been built and reset
+without a policy.
+
+Setup (`configs/experiments/b1_libero_{object,goal,10}.yaml`): P2's policy,
+harness, seeds and codec settings; 32 episodes per task, 10 tasks, so 320
+episodes per condition (500 in P2 and P3), and intervals on a drop of about
+±6 points. Four conditions per suite:
+
+- untouched at 360 px, the reference for
+- HEVC 4:2:0 QP 46 at 360 px (P2's harshest setting);
+- untouched at 96 px (box-filtered, as P3), the reference for
+- HEVC 4:2:0 QP 34 at 96 px, padded to 160 px (P3's first clearly harmful QP).
+
+12 conditions, 3,840 episodes, none failed, 5.1 h
+(`results/b1_libero_*.csv`; per episode in `results/b1_libero_*_episodes.csv`;
+analysis in `results/b1_analysis.json`). The `libero_spatial` row repeats P3
+(untouched and 96 px runs, which share one reference) and P2 (QP 46), so its
+QP 46 drop is against P3's untouched run: -1.8 points, against -2.0 in P2. It
+is shown for comparison and does not enter the verdicts.
+
+![B1: success of the four conditions on four LIBERO suites](../results/fig_b1_suites.png)
+
+| Suite | Untouched, 360 px | HEVC QP 46, 360 px | Untouched, 96 px | HEVC QP 34, 96 px |
+|---|---|---|---|---|
+| `libero_object` | 89.7 % (85.9 to 92.6) | 91.9 % (88.4 to 94.4) | 85.3 % (81.0 to 88.8) | 55.9 % (50.5 to 61.3) |
+| `libero_goal` | 89.1 % (85.2 to 92.0) | 87.2 % (83.1 to 90.4) | 86.9 % (82.7 to 90.1) | 86.9 % (82.7 to 90.1) |
+| `libero_10` | 73.4 % (68.3 to 78.0) | 58.4 % (53.0 to 63.7) | 69.4 % (64.1 to 74.2) | 43.4 % (38.1 to 48.9) |
+| `libero_spatial` (P2, P3; 500 episodes) | 85.0 % (81.6 to 87.9) | 86.8 % (83.6 to 89.5) | 86.6 % (83.3 to 89.3) | 67.6 % (63.4 to 71.6) |
+
+| Suite | QP 46 at 360 px vs untouched 360 px (B1a) | QP 34 at 96 px vs untouched 96 px (B1b) | 96 px vs 360 px, both untouched (B1c) |
+|---|---|---|---|
+| `libero_object` | -2.2 (-6.7 to 2.3) | 29.4 (22.7 to 36.1) | 4.4 (-0.7 to 9.5) |
+| `libero_goal` | 1.9 (-3.1 to 6.9) | 0.0 (-5.2 to 5.2) | 2.2 (-2.9 to 7.2) |
+| `libero_10` | 15.0 (7.7 to 22.3) | 25.9 (18.5 to 33.4) | 4.1 (-2.9 to 11.1) |
+| `libero_spatial` (P2, P3; 500 episodes) | -1.8 (-6.1 to 2.5) | 19.0 (13.9 to 24.1) | -1.6 (-5.9 to 2.7) |
+
+| | Prediction | Measured drops, points | Status |
+|---|---|---|---|
+| B1a | HEVC QP 46 at 360 px costs less than 5 points in each suite (falsified at 10 or more in any) | object -2.2, goal 1.9, 10 15.0 | falsified |
+| B1b | HEVC QP 34 at 96 px costs at least 10 points in each suite (falsified below 5 in every suite) | object 29.4, goal 0.0, 10 25.9 | inconclusive |
+| B1c | Untouched 96 px within 5 points of untouched 360 px in each suite (falsified at 10 or more below in any) | object 4.4, goal 2.2, 10 4.1 | supported |
+
+Bit rates at QP 46, 360 px: 0.0064 to 0.0093 bpp (16.6 to 24.0 kbit/s per
+camera; 21.9 on `libero_spatial`). At QP 34, 96 px: 0.0054 to 0.0077 bpp per
+360 px pixel (14.1 to 20.0 kbit/s; 18 on `libero_spatial`).
+
+What this shows:
+
+- **At 360 px the harshest QP is harmless on the short suites, not on the
+  long one.** QP 46 costs -2.2 points on object and 1.9 on goal, but 15.0 on
+  `libero_10` (7.7 to 22.3): success falls from 73.4 % to 58.4 %. B1a is
+  falsified. `libero_10`'s tasks chain two sub-tasks and run up to 520 steps,
+  so a small error per frame has more steps to build up, as it does for PushT
+  against the open-loop Kinetix measurement. The run does not test this
+  explanation; it also has the lowest rate of the three (16.6 kbit/s).
+- **At 96 px a moderate QP harms two of three suites.** QP 34 costs 29.4
+  points on object (22.7 to 36.1) and 25.9 on `libero_10` (18.5 to 33.4),
+  more than the 19.0 on `libero_spatial`; on goal it costs nothing (0.0,
+  -5.2 to 5.2). B1b is inconclusive: it holds in two suites and is falsified
+  in none, but goal is a clear exception. The run does not say why. One
+  possible reason: object tasks hinge on telling small grocery items apart
+  by their labels, while goal tasks use large, distinct fixtures in one fixed
+  scene.
+- **The smaller camera costs little by itself:** the untouched 96 px run is
+  within 4.4 points of 360 px on every suite (B1c supported), so the 96 px
+  drops measure coding, not resizing. All three point estimates are
+  positive, though (2.2 to 4.4), where `libero_spatial` showed -1.6.
+- **Baselines differ.** Untouched success is 89.7 % on object, 89.1 % on goal
+  and 73.4 % on `libero_10` (85.0 % on `libero_spatial`). As a share of the
+  reference, QP 34 at 96 px keeps 66 % on object, 63 % on `libero_10`, 100 %
+  on goal and 78 % on `libero_spatial`; the ranking is the same as in points.
+- **Run time:** coded conditions took longer than untouched ones on every
+  suite (on `libero_10` 49 and 45 min against 28 and 31), partly from the
+  codec itself (also on goal, where success did not change) and partly from
+  failed episodes running to the step limit.
+
+Known problems:
+
+- 320 episodes per condition, not 500: the intervals are wider than in P2 and
+  P3, and a cost of 5 points cannot be told from zero in a single suite.
+- Two settings per suite, HEVC only, as registered. The full QP sweep of P2
+  and P3 was not repeated, so where `libero_10` starts to lose at 360 px is
+  not known.
+- One checkpoint, trained on all four suites. A policy trained on one suite
+  only could be more or less sensitive.
+- The manifests record commits `baa135d` (object, goal) and `a6cc607`
+  (`libero_10`) with `dirty: True`, because they are written when each suite
+  ends. During the sweep only the README, `HYPOTHESES.md`, report code and
+  the trace scripts changed; the policy, runner and codec code did not.
+- No restarts or stalls (`cache/watch/events.log`).

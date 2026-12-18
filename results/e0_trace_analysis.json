@@ -1,0 +1,11 @@
+{
+  "size": 1024,
+  "copy_share_roundtrip": 0.8887071457436235,
+  "copy_cut_pinned": 0.7176858373285959,
+  "pinned_over_zero_copy_fps": 0.6246589618486394,
+  "verdicts": {
+    "N1a": "supported",
+    "N1b": "supported",
+    "N1c": "supported"
+  }
+}

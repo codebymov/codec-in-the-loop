@@ -20,19 +20,19 @@ moderate QP and 78 at the harshest.
 |---|---|---|
 | Does a robot policy still work when every camera frame is coded? | Two public LeRobot policies, a diffusion policy on PushT (96 px) and SmolVLA on LIBERO (360 px); every frame encoded and decoded before the policy sees it; 500 episodes per setting | PushT loses more than half its success at HEVC QP 34 (58.6 % to 26.8 %). SmolVLA loses nothing at any QP tested, down to 0.01 bits per pixel |
 | Can PSNR or VMAF tell you when it breaks? | About 70,000 coded clips from the Kinetix physics simulator, scored against its exact ground truth; both policies | No. VMAF correlates with the error in recovered positions at only -0.10 to -0.17, and the same 28 dB means full success on LIBERO and collapse on PushT |
-| Where does the time go when decoding frames for training, and when does NVDEC pay off? | NVDEC straight into GPU tensors, sequential and random access | From 1024 px: 5 to 6.6 times software decode, and copies through host memory take 65 to 93 % of the time. A keyframe every 8 frames gives 12.5 times the random-access throughput for 1.7 times the bits |
+| Where does the time go when decoding frames for training, and when does NVDEC pay off? | NVDEC straight into GPU tensors, sequential and random access, and an Nsight Systems trace of each path | From 1024 px: 5 to 6.6 times software decode, and copies through host memory take 65 to 93 % of the time. The trace shows most of that is the host staging pageable memory; pinned, reused buffers cut the copy time by 72 % and make that path 3.1 times faster. A keyframe every 8 frames gives 12.5 times the random-access throughput for 1.7 times the bits |
 | Why does one policy survive and the other not: the policy or the frame size? | SmolVLA again, with the camera shrunk to 96 px before coding | The frame size. The same policy falls from 86.6 % to 67.6 % at QP 34 and to 8.6 % at QP 46. Shrinking alone costs nothing |
 | With a fixed bit budget, shrink the frame or raise the QP? | 360 px at QP 46 against 96 px at QP 34, both about 20 kbit/s per camera | Raise the QP. The full frame keeps 86.8 %; the small one loses 19 points |
 | What goes first in a small frame? | Chroma subsampling (4:2:0) with no codec at all, and HEVC 4:4:4 | Colour, for PushT: 4:2:0 alone costs 7.2 points, and 4:4:4 wins back 6 to 9 points at every QP. SmolVLA does not care |
 | What does a real link do to it? | Delay, low-delay CBR and packet loss in front of PushT | Up to 200 ms of delay costs nothing measurable and 400 ms costs 10 points. Losing 5 % of P-frames, with a keyframe every second, costs nothing measurable |
 | Can training on coded frames fix it? | The PushT policy fine-tuned twice, on clean and on coded demonstrations, then both put through the codec | Only partly. The coded fine-tune loses about 8 points less at QP 34 and 40, nothing less at QP 28, and still loses 39 points at QP 40. It costs nothing on clean frames |
-| Does it hold on other tasks? | SmolVLA on three more LIBERO suites (object, goal, long-horizon), 320 episodes per setting; the last setting still running | Mostly. At 360 px, QP 46 costs nothing on object or goal, but 15 points on the long-horizon suite (73.4 % to 58.4 %), where one task chains several steps. At 96 px it depends on the task: QP 34 costs 29 points on object (85.3 % to 55.9 %) and nothing on goal |
+| Does it hold on other tasks? | SmolVLA on three more LIBERO suites (object, goal, long-horizon), 320 episodes per setting | Mostly. At 360 px, QP 46 costs nothing on object or goal, but 15 points on the long-horizon suite (73.4 % to 58.4 %), where one task chains two steps. At 96 px it depends on the task: QP 34 costs 29 points on object (85.3 % to 55.9 %), 26 on long-horizon and nothing on goal |
 
 Every prediction was written down in [`HYPOTHESES.md`](HYPOTHESES.md),
 with the number at which it would count as wrong, before the run that tests
 it (two later sets are marked as such). Several turned out wrong and are
 reported that way. Everything ran on one machine (RTX 5060 Ti, driver 580,
-FFmpeg 8.1): 37,500 policy episodes and about 89,000 coded clip measurements.
+FFmpeg 8.1): 41,340 policy episodes and about 89,000 coded clip measurements.
 Tables, intervals and known problems for each experiment are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
@@ -64,18 +64,19 @@ The same results in more detail, with links to each experiment's section of
    frames, falls the same way: from 58.6 % to 2 to 5 % at QP 46. Two registered
    predictions failed on the way here: P1a (PushT is unharmed at moderate QP)
    and P2b (the harshest QP breaks LIBERO at 360 px).
-   Three more LIBERO suites (B1, one setting still running) mostly agree at
-   360 px: QP 46 costs nothing on `libero_object` (-2.2 points, interval -6.7
-   to 2.3) or `libero_goal` (1.9, -3.1 to 6.9), but 15.0 points on the
-   long-horizon `libero_10` (7.7 to 22.3), whose tasks chain two steps and
-   run up to 520 control steps, so a small error has longer to build up. At 96 px the damage depends on the
-   task: QP 34 costs 29.4 points on object (22.7 to 36.1) and none on goal
-   (0.0, -5.2 to 5.2). One possible reason, not tested: object tasks hinge
-   on telling small grocery items apart by their labels, goal tasks on large,
-   distinct fixtures.
+   Three more LIBERO suites (B1) mostly agree. At 360 px, QP 46 costs nothing
+   on `libero_object` (-2.2 points, interval -6.7 to 2.3) or `libero_goal`
+   (1.9, -3.1 to 6.9), but 15.0 on the long-horizon `libero_10` (7.7 to
+   22.3), whose tasks chain two steps over up to 520 control steps: a third
+   registered prediction (B1a) failed there. At 96 px, QP 34 costs 29.4 points
+   on object (22.7 to 36.1) and 25.9 on `libero_10` (18.5 to 33.4), but none
+   on goal (0.0, -5.2 to 5.2). One possible reason, not tested: object tasks
+   hinge on telling small grocery items apart by their labels, goal tasks on
+   large, distinct fixtures.
    [P1](docs/RESULTS.md#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht),
    [P2](docs/RESULTS.md#results-p2-the-same-codecs-in-front-of-smolvla-libero),
-   [P3](docs/RESULTS.md#results-p3-smolvla-on-libero-with-a-96-px-camera)
+   [P3](docs/RESULTS.md#results-p3-smolvla-on-libero-with-a-96-px-camera),
+   [B1](docs/RESULTS.md#results-b1-the-same-settings-on-three-more-libero-suites)
 2. **At small frames, the first thing lost is colour.** A 4:2:0 round trip with
    no codec at all costs PushT (96 px) 7.2 points (2.8 to 11.6). HEVC 4:4:4
    recovers 6 to 9 points at every QP tested, and at QP 16 and 22 it matches
@@ -97,7 +98,13 @@ The same results in more detail, with links to each experiment's section of
 5. **Hardware decode pays off at large frames and for data you seek in.** At
    1024 px, NVDEC decoding straight into a GPU tensor gives 5.0 to 6.6 times
    the throughput of software decode. When frames are copied back through host
-   memory, the copies take 65 to 93 % of the time. At 256 px with several
+   memory, the copies take 65 to 93 % of the time. An Nsight Systems trace
+   (N1) puts it at 89 % and shows the GPU busy for under half of it: the rest
+   is the host staging pageable memory. Pinned host and device buffers,
+   allocated once, cut the copy time by 72 % and lift that path from 983 to
+   3,034 frames per second, 62 % of zero copy
+   ([N1](docs/RESULTS.md#results-n1-an-nsight-systems-trace-of-the-decode-paths-and-a-fix)).
+   At 256 px with several
    streams, software decode is faster. For sampling random frames during
    training, a keyframe every 8 frames gives 12.5 times the throughput of one
    every 250 frames, for 1.7 times the bits.
@@ -136,6 +143,7 @@ The same results in more detail, with links to each experiment's section of
 | Any new policy | Measure closed-loop success before choosing a QP; do not set it from PSNR or VMAF | P1 against P2; H3 |
 | Training data, random single frames or 16-frame clips | Keyframe every 8 frames; NVDEC from 1024 px up, CPU decode at 256 px | R2 |
 | Training data, read sequentially | Long keyframe interval (250) | R2 |
+| A loader that must hand decoded frames over on the host | Pinned host and device buffers, allocated once (a small ring); better, keep frames on the GPU | N1 |
 | Storage and transmission | AV1 where it can be decoded; no B-frames at constant QP | E1 (H2) |
 
 ## Kinetix, PushT and LIBERO compared
@@ -146,7 +154,7 @@ The same results in more detail, with links to each experiment's section of
 | Frames | 256, 512 and 1024 px at 30 fps, coded as clips after the run | One camera at 96 px, 10 fps, coded live | Two cameras at 360 px, 20 fps, coded live | P2's cameras reduced to 96 px, coded, scaled back to 360 px | As P2, and as P3 |
 | Does an error feed back? | No | Yes | Yes | Yes | Yes |
 | At the harshest QP | Errors mostly stay below twice the lossless floor; 3 of 20 configurations at 256 px pass it | Success 58.6 % falls to 2 to 5 % | No change (85 to 87 %) | Success 86.6 % falls to 8.6 % (HEVC) | 360 px, QP 46: no change on object and goal; 73.4 % falls to 58.4 % on long-horizon |
-| 96 px, HEVC QP 34 | Not tested | Success 58.6 % falls to 26.8 % (PushT's own 96 px) | Not tested | 86.6 % falls to 67.6 % | Object: 85.3 % falls to 55.9 %. Goal: no change |
+| 96 px, HEVC QP 34 | Not tested | Success 58.6 % falls to 26.8 % (PushT's own 96 px) | Not tested | 86.6 % falls to 67.6 % | Object: 85.3 % falls to 55.9 %. Long-horizon: 69.4 % falls to 43.4 %. Goal: no change |
 | 4:2:0 alone | Colour-class error stays at 0.41 % at 256 px; nothing at 1024 px | -7.2 points | No change | No change | Not tested |
 
 What carries over between the three:
@@ -176,6 +184,9 @@ What carries over between the three:
 - **A VBR rate grid does not spread on synthetic content.** At preset P4,
   NVENC stayed below about 0.03 bpp at 1024 px for every target up to 0.40.
   The grid was re-registered as constant QP, and labelled as not blind.
+- **Nsight Systems runs without root.** The CLI unpacks from NVIDIA's CUDA apt
+  repository with `dpkg -x`; CUDA, NVTX and NVDEC tracing work, CPU sampling
+  does not (`perf_event_paranoid` 4).
 - **NVENC and NVDEC limits found on this GPU:**
   - Encoding needs at least 160 px (H.264) or 144 px (HEVC, AV1), so PushT's
     96 px frames are padded.
@@ -204,8 +215,8 @@ control or packet loss; one run of each condition; one LIBERO suite
 settings in B1. The PushT baseline (58.6 %) is below its model card's
 65.4 %, and the cause was not found. Every comparison is therefore made against
 the untouched run of the same sweep. The E0 multi-stream design (one CUDA
-context per process), the ARM platforms and the profiler traces are recorded as
-not run.
+context per process) and the ARM platforms are recorded as not run. The
+Nsight Systems trace (N1) covers one stream per path and has no CPU sampling.
 
 ## Repository layout
 
@@ -260,9 +271,11 @@ cache/envs/lerobot/bin/python -m cil.policy.finetune train configs/experiments/t
 uv run cil run configs/experiments/t1_eval_clean.yaml            # and t1_eval_coded.yaml, about 3.8 h each
 uv run cil report --experiment p2                                # analysis JSON and figure (also t1, b1)
 uv run cil report --experiment overview                          # front-page figure
+uv run cil run configs/experiments/b1_libero_object.yaml         # and b1_libero_goal, b1_libero_10; 1.3, 1.2 and 2.6 h
+scripts/trace_decode.sh && uv run python scripts/trace_report.py # N1, Nsight Systems traces, under a minute
 ```
 
-A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4), 4.5 h (X3) or 9.2 h (T1: 1.6 h training, 7.6 h evaluation) on this machine.
+A full sweep takes about 16 h (P1), 12 h (P2), 5.3 h (P3), 7.6 h (P4), 4.5 h (X3), 5.1 h (B1) or 9.2 h (T1: 1.6 h training, 7.6 h evaluation) on this machine.
 Every finished condition is kept under `cache/<experiment>/`, so a stopped
 sweep continues where it left off; `--conditions` runs a subset.
 
@@ -300,8 +313,7 @@ In the order I would do them:
    why the PushT baseline is below its model card.
 5. **The GPU-only path (R1).** Encode from simulator tensors already on the
    GPU, without a copy through the host. Measure E0 with several decoders in
-   one process, and take an Nsight Systems trace; that needs root, which this
-   machine does not give.
+   one process, and trace them with Nsight Systems (N1 covers one stream).
 6. **Other hardware.** A data-centre GPU and Jetson/ARM (X1), with the NEON and
    CUDA colour-conversion kernels.
 7. **Metric clean-up.** Replace or drop Kinetix's contact-timing metric, which

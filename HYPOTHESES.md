@@ -449,10 +449,10 @@ the code the result was measured with.
 | T1b | inconclusive | 2026-12-18 | a0eb00a | gain -1.2 (-9.7 to 7.3) at QP 28 and 7.8 (0.1 to 15.5) at QP 40; 8.4 at QP 34 (in training) |
 | T1c | falsified | 2026-12-18 | a0eb00a | coded policy loses 9.0 points (2.9 to 15.1) to 4:2:0; clean fine-tune 15.6 |
 | T1d | supported | 2026-12-18 | a0eb00a | coded policy 62.4 % untouched vs 61.0 % clean |
-| B1a | open | | | |
-| B1b | open | | | |
-| B1c | open | | | |
-| N1a | open | | | |
-| N1b | open | | | |
-| N1c | open | | | |
+| B1a | falsified | 2026-12-18 | 506074a | QP 46 at 360 px: object -2.2, goal 1.9, 10 15.0 points |
+| B1b | inconclusive | 2026-12-18 | 506074a | QP 34 at 96 px: object 29.4, goal 0.0, 10 25.9 points |
+| B1c | supported | 2026-12-18 | 506074a | 96 px untouched vs 360 px: object 4.4, goal 2.2, 10 4.1 points |
+| N1a | supported | 2026-12-18 | 022c9ef | copies 89 % of the pageable round trip at 1024 px |
+| N1b | supported | 2026-12-18 | 022c9ef | pinned buffers cut the copy time by 72 % |
+| N1c | supported | 2026-12-18 | 022c9ef | pinned round trip 62 % of zero-copy frames per second |
 | X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

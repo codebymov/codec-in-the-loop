@@ -240,7 +240,7 @@ def main() -> int:
             handles.setdefault(lab, h)
     big = max(sizes)
     ax = axes[-1]
-    _style(ax, "ms", "", f"Round trip via host, {big} px: four frames")
+    _style(ax, "ms", "", f"Round trip, {big} px: four frames")
     rt = trace_dir / f"hevc_{big}_nvdec_roundtrip.sqlite"
     if rt.exists():
         timeline(rt, ax)
