@@ -25,7 +25,7 @@ moderate QP and 78 at the harshest.
 | What goes first in a small frame? | Chroma subsampling (4:2:0) with no codec at all, and HEVC 4:4:4 | Colour, for PushT: 4:2:0 alone costs 7.2 points, and 4:4:4 wins back 6 to 9 points at every QP. SmolVLA does not care |
 | What does a real link do to it? | Delay, low-delay CBR and packet loss in front of PushT | Up to 200 ms of delay costs nothing measurable and 400 ms costs 10 points. Losing 5 % of P-frames, with a keyframe every second, costs nothing measurable |
 | Can training on coded frames fix it? | The PushT policy fine-tuned twice, on clean and on coded demonstrations, then both put through the codec | Only partly. The coded fine-tune loses about 8 points less at QP 34 and 40, nothing less at QP 28, and still loses 39 points at QP 40. It costs nothing on clean frames |
-| Does it hold on other tasks? | SmolVLA on three more LIBERO suites | Running, results on 18 December |
+| Does it hold on other tasks? | SmolVLA on three more LIBERO suites (object, goal, long-horizon), 320 episodes per setting; long-horizon still running | At 360 px, yes: QP 46 costs nothing on object or goal either. At 96 px, it depends on the task: QP 34 costs 29 points on object (85.3 % to 55.9 %) and nothing on goal |
 
 Every prediction was written down in [`HYPOTHESES.md`](HYPOTHESES.md),
 with the number at which it would count as wrong, before the run that tests
@@ -63,6 +63,13 @@ The same results in more detail, with links to each experiment's section of
    frames, falls the same way: from 58.6 % to 2 to 5 % at QP 46. Two registered
    predictions failed on the way here: P1a (PushT is unharmed at moderate QP)
    and P2b (the harshest QP breaks LIBERO at 360 px).
+   Two more LIBERO suites (B1, long-horizon still running) agree at 360 px:
+   QP 46 costs nothing on `libero_object` (-2.2 points, interval -6.7 to 2.3)
+   or `libero_goal` (1.9, -3.1 to 6.9). At 96 px the damage depends on the
+   task: QP 34 costs 29.4 points on object (22.7 to 36.1) and none on goal
+   (0.0, -5.2 to 5.2). One possible reason, not tested: object tasks hinge
+   on telling small grocery items apart by their labels, goal tasks on large,
+   distinct fixtures.
    [P1](docs/RESULTS.md#results-p1-a-hardware-codec-in-front-of-a-robot-policy-pusht),
    [P2](docs/RESULTS.md#results-p2-the-same-codecs-in-front-of-smolvla-libero),
    [P3](docs/RESULTS.md#results-p3-smolvla-on-libero-with-a-96-px-camera)
@@ -185,7 +192,8 @@ What carries over between the three:
 
 One GPU model and driver; only simulators; constant QP with no network, rate
 control or packet loss; one run of each condition; one LIBERO suite
-(`libero_spatial`). The PushT baseline (58.6 %) is below its model card's
+(`libero_spatial`) for the full sweeps, with three more checked at four
+settings in B1. The PushT baseline (58.6 %) is below its model card's
 65.4 %, and the cause was not found. Every comparison is therefore made against
 the untouched run of the same sweep. The E0 multi-stream design (one CUDA
 context per process), the ARM platforms and the profiler traces are recorded as
@@ -279,8 +287,8 @@ In the order I would do them:
    8 points at harsh QPs and costs nothing, so the fix stays mostly a codec
    setting. Still to do: several seeds per arm, a larger share of harsh
    levels in the training data, and training from scratch.
-4. **Breadth.** Add the other LIBERO suites (object, goal, long-horizon) and a
-   larger policy (pi0.5), both cut for time. Repeat each condition, and find
+4. **Breadth.** Partly done in B1: the other LIBERO suites at four settings.
+   Still to do: the full QP grid on them, and a larger policy (pi0.5). Repeat each condition, and find
    why the PushT baseline is below its model card.
 5. **The GPU-only path (R1).** Encode from simulator tensors already on the
    GPU, without a copy through the host. Measure E0 with several decoders in
