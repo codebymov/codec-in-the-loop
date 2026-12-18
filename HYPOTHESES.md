@@ -423,36 +423,36 @@ the code the result was measured with.
 
 | ID | Status | Date | Commit | Note |
 |----|--------|------|--------|------|
-| H0 | inconclusive | 2026-12-16 | 179fe2a | 1024 px, 4 and 12 streams: 5.0-6.6x (predicted >= 3x). 256 px, 1 stream: 1.46x H.264, 1.11x HEVC, 1.60x AV1 (predicted < 1.5x; AV1 just above, far from the 2.5x that falsifies) |
-| H1 | supported | 2026-12-16 | 179fe2a | copies take 90-93 % of round-trip time at 1024 px by the timer, 65-83 % by the throughput estimate (predicted >= 30 %); one CUDA context per stream |
-| H2 | falsified | 2026-12-16 | 31f235b, 89b1d95 | B-frames never reach -15 % and are worse than -5 % in 6 of 10 VBR and all 10 constant-QP conditions. AV1 vs HEVC: -23 to -26 % on the constant-QP grid, but -1.8 % (IPPP, 1024 px) on the VBR grid |
-| H3 | inconclusive | 2026-12-16 | 31f235b, 89b1d95 | VMAF tracks position error more strongly than PSNR-Y, not less (VBR -0.165 vs -0.063; QP -0.102 vs -0.065), but 29 and 36 of 60 cells at 256 px are "VMAF >= 80, physics broken"; half of those rest on the contact-timing metric |
-| H4 | inconclusive | 2026-12-16 | 31f235b, 89b1d95 | VBR: 4:2:0 worse at 256 px at 5 of 6 rates, as predicted, but also (by 0.04 points) at 1024 px. Constant QP at equal bpp: differ at 256 px only from 0.05 bpp up |
-| H5 | inconclusive | 2026-12-16 | 31f235b, 89b1d95 | VBR: neither metric reaches 2x its floor. Constant QP: 3 of 20 configurations cross, velocity first once, same step once, position first once |
-| R2a | supported | 2026-12-16 | dd4bb27 | 6-21 % in all 12 combinations (predicted <= 25 %) |
-| R2b | supported | 2026-12-16 | dd4bb27 | clip slowdown 0.27-0.39 of the single-frame slowdown (predicted < 0.5) |
-| R2c | inconclusive | 2026-12-16 | dd4bb27 | met at 256 px (0.59-1.24x) and for H.264 at 1024 px (2.19x); HEVC 1.77x and AV1 1.93x fall between 1.2x and 2x |
-| R2d | supported | 2026-12-16 | dd4bb27 | 5.8-9.0x (predicted >= 3x) |
-| P1a | falsified | 2026-12-16 | 7fe0161 | pooled drops 5.3, 8.3, 16.7 points at QP steps 0-2 |
-| P1b | supported | 2026-12-16 | 7fe0161 | drops 53.8-56.8 points at step 5 |
-| P1c | inconclusive | 2026-12-16 | 7fe0161 | drop 8.4 points (2.2 to 14.6) |
-| P2a | supported | 2026-12-16 | eee874d | pooled drops -1.1, -0.8, 0.5 points at QP steps 0-2 |
-| P2b | falsified | 2026-12-16 | eee874d | drops -1.0 (H.264), -2.0 (HEVC), -0.2 (AV1) at step 5, all below 5; success 85-87 % at 28-30 dB |
-| P2c | supported | 2026-12-16 | eee874d | drop -0.4 points (-4.8 to 4.0) |
-| P3a | supported | 2026-12-17 | 0f7a27d | drops 19.0 (13.9 to 24.1) at QP 34 and 78.0 (74.1 to 81.9) at QP 46 |
-| P3b | supported | 2026-12-17 | 0f7a27d | drops -0.2 (QP 16) and 2.0 (QP 22) |
-| P3c | supported | 2026-12-17 | 0f7a27d | drop -1.6 points (-5.7 to 2.5) |
-| P4a | supported | 2026-12-17 | 0f7a27d | drops 1.6 (100 ms) and 10.2 (4.1 to 16.3; 400 ms) |
-| P4b | inconclusive | 2026-12-17 | 0f7a27d | CBR 47.0 / 48.8 / 45.4 % against P1 QP 22/28/34 at 49.0 / 42.2 / 26.8 %; not 5 points below at any rate, 2.0 below at 9.3 kbit/s; CBR overshot its targets by 11-30 % |
-| P4c | falsified | 2026-12-17 | 0f7a27d | 5 % loss costs 0.4 points (-5.8 to 6.6), 1 % costs -0.8 |
-| T1a | inconclusive | 2026-12-18 | a0eb00a | mean drop over QP 28/34/40: 34.7 (clean) vs 29.7 (coded); gain 5.0 (-1.8 to 11.8), predicted >= 10 |
-| T1b | inconclusive | 2026-12-18 | a0eb00a | gain -1.2 (-9.7 to 7.3) at QP 28 and 7.8 (0.1 to 15.5) at QP 40; 8.4 at QP 34 (in training) |
-| T1c | falsified | 2026-12-18 | a0eb00a | coded policy loses 9.0 points (2.9 to 15.1) to 4:2:0; clean fine-tune 15.6 |
-| T1d | supported | 2026-12-18 | a0eb00a | coded policy 62.4 % untouched vs 61.0 % clean |
-| B1a | falsified | 2026-12-18 | 506074a | QP 46 at 360 px: object -2.2, goal 1.9, 10 15.0 points |
-| B1b | inconclusive | 2026-12-18 | 506074a | QP 34 at 96 px: object 29.4, goal 0.0, 10 25.9 points |
-| B1c | supported | 2026-12-18 | 506074a | 96 px untouched vs 360 px: object 4.4, goal 2.2, 10 4.1 points |
-| N1a | supported | 2026-12-18 | 022c9ef | copies 89 % of the pageable round trip at 1024 px |
-| N1b | supported | 2026-12-18 | 022c9ef | pinned buffers cut the copy time by 72 % |
-| N1c | supported | 2026-12-18 | 022c9ef | pinned round trip 62 % of zero-copy frames per second |
-| X3 | exploratory (no status) | 2026-12-16 | ec3ba49 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |
+| H0 | inconclusive | 2026-12-16 | 3dec51e | 1024 px, 4 and 12 streams: 5.0-6.6x (predicted >= 3x). 256 px, 1 stream: 1.46x H.264, 1.11x HEVC, 1.60x AV1 (predicted < 1.5x; AV1 just above, far from the 2.5x that falsifies) |
+| H1 | supported | 2026-12-16 | 3dec51e | copies take 90-93 % of round-trip time at 1024 px by the timer, 65-83 % by the throughput estimate (predicted >= 30 %); one CUDA context per stream |
+| H2 | falsified | 2026-12-16 | 12d044c, a34f0c6 | B-frames never reach -15 % and are worse than -5 % in 6 of 10 VBR and all 10 constant-QP conditions. AV1 vs HEVC: -23 to -26 % on the constant-QP grid, but -1.8 % (IPPP, 1024 px) on the VBR grid |
+| H3 | inconclusive | 2026-12-16 | 12d044c, a34f0c6 | VMAF tracks position error more strongly than PSNR-Y, not less (VBR -0.165 vs -0.063; QP -0.102 vs -0.065), but 29 and 36 of 60 cells at 256 px are "VMAF >= 80, physics broken"; half of those rest on the contact-timing metric |
+| H4 | inconclusive | 2026-12-16 | 12d044c, a34f0c6 | VBR: 4:2:0 worse at 256 px at 5 of 6 rates, as predicted, but also (by 0.04 points) at 1024 px. Constant QP at equal bpp: differ at 256 px only from 0.05 bpp up |
+| H5 | inconclusive | 2026-12-16 | 12d044c, a34f0c6 | VBR: neither metric reaches 2x its floor. Constant QP: 3 of 20 configurations cross, velocity first once, same step once, position first once |
+| R2a | supported | 2026-12-16 | c69aabd | 6-21 % in all 12 combinations (predicted <= 25 %) |
+| R2b | supported | 2026-12-16 | c69aabd | clip slowdown 0.27-0.39 of the single-frame slowdown (predicted < 0.5) |
+| R2c | inconclusive | 2026-12-16 | c69aabd | met at 256 px (0.59-1.24x) and for H.264 at 1024 px (2.19x); HEVC 1.77x and AV1 1.93x fall between 1.2x and 2x |
+| R2d | supported | 2026-12-16 | c69aabd | 5.8-9.0x (predicted >= 3x) |
+| P1a | falsified | 2026-12-16 | 2451aae | pooled drops 5.3, 8.3, 16.7 points at QP steps 0-2 |
+| P1b | supported | 2026-12-16 | 2451aae | drops 53.8-56.8 points at step 5 |
+| P1c | inconclusive | 2026-12-16 | 2451aae | drop 8.4 points (2.2 to 14.6) |
+| P2a | supported | 2026-12-16 | 3a13f59 | pooled drops -1.1, -0.8, 0.5 points at QP steps 0-2 |
+| P2b | falsified | 2026-12-16 | 3a13f59 | drops -1.0 (H.264), -2.0 (HEVC), -0.2 (AV1) at step 5, all below 5; success 85-87 % at 28-30 dB |
+| P2c | supported | 2026-12-16 | 3a13f59 | drop -0.4 points (-4.8 to 4.0) |
+| P3a | supported | 2026-12-17 | 782a95a | drops 19.0 (13.9 to 24.1) at QP 34 and 78.0 (74.1 to 81.9) at QP 46 |
+| P3b | supported | 2026-12-17 | 782a95a | drops -0.2 (QP 16) and 2.0 (QP 22) |
+| P3c | supported | 2026-12-17 | 782a95a | drop -1.6 points (-5.7 to 2.5) |
+| P4a | supported | 2026-12-17 | 782a95a | drops 1.6 (100 ms) and 10.2 (4.1 to 16.3; 400 ms) |
+| P4b | inconclusive | 2026-12-17 | 782a95a | CBR 47.0 / 48.8 / 45.4 % against P1 QP 22/28/34 at 49.0 / 42.2 / 26.8 %; not 5 points below at any rate, 2.0 below at 9.3 kbit/s; CBR overshot its targets by 11-30 % |
+| P4c | falsified | 2026-12-17 | 782a95a | 5 % loss costs 0.4 points (-5.8 to 6.6), 1 % costs -0.8 |
+| T1a | inconclusive | 2026-12-18 | 93b462b | mean drop over QP 28/34/40: 34.7 (clean) vs 29.7 (coded); gain 5.0 (-1.8 to 11.8), predicted >= 10 |
+| T1b | inconclusive | 2026-12-18 | 93b462b | gain -1.2 (-9.7 to 7.3) at QP 28 and 7.8 (0.1 to 15.5) at QP 40; 8.4 at QP 34 (in training) |
+| T1c | falsified | 2026-12-18 | 93b462b | coded policy loses 9.0 points (2.9 to 15.1) to 4:2:0; clean fine-tune 15.6 |
+| T1d | supported | 2026-12-18 | 93b462b | coded policy 62.4 % untouched vs 61.0 % clean |
+| B1a | falsified | 2026-12-18 | e0772fa | QP 46 at 360 px: object -2.2, goal 1.9, 10 15.0 points |
+| B1b | inconclusive | 2026-12-18 | e0772fa | QP 34 at 96 px: object 29.4, goal 0.0, 10 25.9 points |
+| B1c | supported | 2026-12-18 | e0772fa | 96 px untouched vs 360 px: object 4.4, goal 2.2, 10 4.1 points |
+| N1a | supported | 2026-12-18 | ae6fb2a | copies 89 % of the pageable round trip at 1024 px |
+| N1b | supported | 2026-12-18 | ae6fb2a | pinned buffers cut the copy time by 72 % |
+| N1c | supported | 2026-12-18 | ae6fb2a | pinned round trip 62 % of zero-copy frames per second |
+| X3 | exploratory (no status) | 2026-12-16 | 310f8c8 | the pattern that would point to subsampling appeared: 4:2:0 repeat 50.4 % (P1 50.2 %), 4:4:4 round trip 61.0 %, HEVC 4:4:4 6.4-8.6 points above HEVC 4:2:0 at QP 16-28; untouched repeat 56.4 % (P1 58.6 %) |

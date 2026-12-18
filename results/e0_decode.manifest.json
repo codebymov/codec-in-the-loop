@@ -71,7 +71,7 @@
   },
   "git": {
     "branch": "v0.1",
-    "commit": "179fe2ac293f4807aa3fca561436591f68d13701",
+    "commit": "3dec51eb29d43f24cd5a634ad877bf909a5c2209",
     "dirty": true
   },
   "gpu": [

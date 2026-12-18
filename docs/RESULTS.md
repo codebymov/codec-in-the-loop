@@ -110,7 +110,7 @@ Limits of this run:
   CUDA kernels and the ARM platforms (X1) were not run; the Nsight Systems
   trace is N1 below.
 - The manifest marks the tree as dirty only because the result files were
-  written before it; the code is commit `179fe2a`.
+  written before it; the code is commit `3dec51e`.
 
 ## Results (N1: an Nsight Systems trace of the decode paths, and a fix)
 
@@ -119,7 +119,7 @@ of the time of the round-trip path (H1: 90 to 93 % by the timer, 65 to 83 %
 by throughput). E0 timed this from Python. N1 looks at the same paths with
 Nsight Systems and tries the standard fix: pinned host and device buffers,
 allocated once and reused for every frame. Predictions N1a to N1c were
-registered before the full run (`HYPOTHESES.md`, commit `022c9ef`); a
+registered before the full run (`HYPOTHESES.md`, commit `ae6fb2a`); a
 60-frame smoke test at 256 px is disclosed there.
 
 Setup (`scripts/trace_decode.py`, `scripts/trace_decode.sh`,
@@ -289,9 +289,9 @@ factor of two at any grid step. At 1024 px neither exceeds 1.07 times its floor.
   in both runs.
 - **Encode speed.** `encode_fps` and `encode_latency_ms_p50` were measured with
   four clips sharing the GPU (`parallel_workers`); they are not idle-GPU figures.
-- **Provenance.** The E1 manifest records commit `2e3c4ca` and the E2 manifest
-  `31f235b`, both with uncommitted files present. 568 E2 clips were measured at
-  `2e3c4ca` and reused; the 24 affected clips were re-measured at `31f235b`. The first 40 E1 clips ran at `238a7b5`; later E1 clips ran
+- **Provenance.** The E1 manifest records commit `e984b6b` and the E2 manifest
+  `12d044c`, both with uncommitted files present. 568 E2 clips were measured at
+  `e984b6b` and reused; the 24 affected clips were re-measured at `12d044c`. The first 40 E1 clips ran at `8867238`; later E1 clips ran
   while E2 code was being edited. The E1 measurement path was not changed by
   those edits, but there is no single commit for all E1 rows.
 - **VMAF** is CPU libvmaf, not the CUDA build named in the config.
@@ -361,14 +361,14 @@ not found at all, and errors are averaged over the ones that are.
 
 Limits specific to this run: one rollout per level and policy; encode speed was
 measured with four clips sharing the GPU; the manifests mark the tree as dirty
-only because result files were written before them (code is commit `89b1d95`).
+only because result files were written before them (code is commit `a34f0c6`).
 
 ## Results (R2: random-access decode for training)
 
 A training loader does not read video front to back: it asks for random frames
 or short clips, and every request has to decode from the previous keyframe.
 R2 measures what that costs against what the keyframes cost in storage. The
-predictions R2a to R2d were registered in `HYPOTHESES.md` (commit `4a98f40`)
+predictions R2a to R2d were registered in `HYPOTHESES.md` (commit `cd583cf`)
 before any timing.
 
 Setup: 32 clips (first 16 levels x 2 random rollouts) joined into 4 videos of
@@ -378,7 +378,7 @@ Setup: 32 clips (first 16 levels x 2 random rollouts) joined into 4 videos of
 CPU decode and an upload to the GPU, and PyNvVideoCodec `SimpleDecoder` (NVDEC).
 Every sample ends as an RGB uint8 tensor on the GPU. 200 single frames or 100
 clips of 16 per repeat at fixed positions, 3 repeats, medians below. Run from
-commit `dd4bb27`; 360 cells timed, 1,080 rows (`results/r2_random_access.csv`).
+commit `c69aabd`; 360 cells timed, 1,080 rows (`results/r2_random_access.csv`).
 
 ![R2: decoded frames per second against stored bits per pixel](../results/fig_r2_storage_throughput.png)
 
@@ -470,7 +470,7 @@ Known problems:
 - One loader process and one machine. Worker scaling, other storage (network
   disks) and a profiler trace are not measured.
 - The manifest records `dirty: True` because the CSV is written before the
-  manifest; the code tree was clean at `dd4bb27`.
+  manifest; the code tree was clean at `c69aabd`.
 
 ## Results (P1: a hardware codec in front of a robot policy, PushT)
 
@@ -480,7 +480,7 @@ still do its task? Every camera frame a frozen policy receives goes through
 NVENC and a decoder first, frame by frame as a robot would see it (a keyframe at
 the start of the episode, then P-frames, no B-frames, no encoder delay). The
 simulator itself never sees a decoded frame. Predictions P1a to P1c were
-registered in `HYPOTHESES.md` (commit `b1cbb48`; see the known problems below
+registered in `HYPOTHESES.md` (commit `6d19f2d`; see the known problems below
 for its timing).
 
 Setup: the public `lerobot/diffusion_pusht` policy on `gym-pusht` (96 x 96 px,
@@ -593,7 +593,7 @@ Known problems:
   pixels, so the padding NVENC needs is paid for. Rates at 96 px are therefore
   higher than a codec would need for the same content at its native size.
 - The sweep was started at 09:24 on 2026-12-15 from the working tree that
-  became commit `7fe0161`, and the hypotheses were committed at 09:39, before
+  became commit `2451aae`, and the hypotheses were committed at 09:39, before
   any condition had finished. During the first condition the wrapper gained a
   task name per stream; nothing it measures changed. The manifest records
   `dirty: True` for that reason.
@@ -602,7 +602,7 @@ Known problems:
 ## Results (P2: the same codecs in front of SmolVLA, LIBERO)
 
 Stage B repeats P1 with a larger policy, a different benchmark and larger
-frames. Predictions P2a to P2c were registered with P1 (commit `b1cbb48`),
+frames. Predictions P2a to P2c were registered with P1 (commit `6d19f2d`),
 before any LIBERO baseline had been measured.
 
 Setup: the public `lerobot/smolvla_libero` policy on the ten `libero_spatial`
@@ -672,9 +672,9 @@ Known problems:
 - At QP step 4, H.264 and HEVC dip to 82.4 and 82.8 %, a drop of 2.0 to
   2.4 points. Both intervals contain zero, and step 5 is above the reference
   again, so this is read as noise.
-- The manifest records commit `fe637ed` and `dirty: True`, because it is
+- The manifest records commit `f09a7a8` and `dirty: True`, because it is
   written when the sweep ends. The sweep started at 01:29 on 2026-12-16 from
-  `eee874d`. The commits after that changed only the parsing of control
+  `3a13f59`. The commits after that changed only the parsing of control
   conditions and the figure code, not anything the sweep measures.
 - One suite (`libero_spatial`), one policy, one GPU.
 
@@ -746,7 +746,7 @@ Known problems:
   not run.
 - The policy sees the 96 px frame scaled back up to 360 px, with bilinear
   filtering. A policy trained on 96 px frames could behave differently.
-- The manifest records commit `0f7a27d` and `dirty: True`. It is written when
+- The manifest records commit `782a95a` and `dirty: True`. It is written when
   the sweep ends; at that point the only changes were untracked files (editor
   settings and this sweep's results), not code.
 
@@ -829,8 +829,8 @@ Known problems:
   concealment or ask for a keyframe.
 - Latency was simulated without coding (frames untouched), and only in whole
   steps of 100 ms.
-- The manifest records commit `a0eb00a`, because it is written when the
-  sweep ends. The sweep started at 10:16 from `0f7a27d`. The commits after
+- The manifest records commit `93b462b`, because it is written when the
+  sweep ends. The sweep started at 10:16 from `782a95a`. The commits after
   that changed the report figure and added the T1 training module, which the
   evaluation does not import.
 
@@ -840,7 +840,7 @@ P1 to P4 treat the policy as fixed. T1 asks whether its sensitivity to the
 codec is a property of the data it was trained on, which would make the fix a
 data augmentation rather than a codec setting. Predictions T1a to T1d were
 registered before any training or evaluation (`HYPOTHESES.md`, commit
-`a0eb00a`).
+`93b462b`).
 
 Setup (`configs/experiments/t1_finetune_pusht.yaml`): two fine-tunes of
 `lerobot/diffusion_pusht` on `lerobot/pusht_image` (206 demonstrations, 25,650
@@ -925,9 +925,9 @@ Known problems:
   harsh levels could help more.
 - The untouched references of the two policies are measured separately (500
   episodes each, about ±4 points).
-- The manifests record commits `c3ad495` (clean evaluation) and `65a119b`
+- The manifests record commits `5896ef8` (clean evaluation) and `9967514`
   (coded) with `dirty: True`, because they are written when each evaluation
-  ends. Between `a0eb00a` (the harness) and those commits only report code,
+  ends. Between `93b462b` (the harness) and those commits only report code,
   B1 configs and the README changed; the policy, runner and codec code did
   not. The watcher wrote both training logs to one file
   (`cache/t1_train_.log`, not committed), a bug in the watcher script.
@@ -941,7 +941,7 @@ moderate QP is not. The suites are `libero_object` (pick and place of
 household objects), `libero_goal` (one scene, different goals) and `libero_10`
 (long-horizon, two-step tasks, up to 520 control steps against 220 to 300 for
 the others). Predictions B1a to B1c were registered before any run
-(`HYPOTHESES.md`, commit `c3ad495`); the suites had only been built and reset
+(`HYPOTHESES.md`, commit `5896ef8`); the suites had only been built and reset
 without a policy.
 
 Setup (`configs/experiments/b1_libero_{object,goal,10}.yaml`): P2's policy,
@@ -1026,7 +1026,7 @@ Known problems:
   not known.
 - One checkpoint, trained on all four suites. A policy trained on one suite
   only could be more or less sensitive.
-- The manifests record commits `baa135d` (object, goal) and `a6cc607`
+- The manifests record commits `1c8f2e4` (object, goal) and `938e265`
   (`libero_10`) with `dirty: True`, because they are written when each suite
   ends. During the sweep only the README, `HYPOTHESES.md`, report code and
   the trace scripts changed; the policy, runner and codec code did not.
