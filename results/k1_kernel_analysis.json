@@ -1,0 +1,13 @@
+{
+  "size": 1024,
+  "kernel_ms_reference": 0.12867248828125,
+  "kernel_ms_fused": 0.01408230078125,
+  "kernels_per_frame_reference": 7.0,
+  "kernels_per_frame_fused": 2.0,
+  "kernel_time_ratio": 0.1094429817077071,
+  "fps_speedup": 1.690109132424784,
+  "verdicts": {
+    "K1a": "supported",
+    "K1b": "supported"
+  }
+}
